@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.8 (2026-11-27)
+
 - Feature: snap lets you drag a window to the edge of the screen to snap it, like Windows: all the way to the left or right edge fills that half, a corner fills a quarter, and the top edge fills the screen. A see-through preview shows where it'll go and letting go snaps it; drag it away again and it gets its old size back. On by default (snap → drag to snap). If macOS's own tiling is on, snap leaves those edges to macOS and says how to switch it off.
 
 ## 0.4.7 (2026-11-20)
