@@ -267,9 +267,8 @@ function Steps({ onDone }: { onDone: () => void }) {
 
   return (
     <OnboardingFrame title="set up qrtz" data-testid="onboarding">
-      <Text muted data-testid="onboarding-intro">
-        two quick steps. skip either one and finish later in qrtz settings ›
-        permissions.
+      <Text data-testid="onboarding-intro" hidden>
+        set up
       </Text>
       {error ? (
         <Callout tone="danger" title={error} data-testid="onboarding-error" />

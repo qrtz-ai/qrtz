@@ -125,7 +125,9 @@ describe('first-run setup: flow then snap on one screen (QRT-384)', () => {
     const { el, q, root } = await mount(host);
     expect(q('setup-flow')!.dataset.state).toBe('active');
     expect(q('setup-flow-start')!.textContent).toBe('set up flow');
-    expect(q('setup-flow-note')!.textContent).toContain('hugging face');
+    // Consent lives on the info mark, not as a sentence on the page.
+    expect(q('setup-flow-info')).not.toBeNull();
+    expect(el.textContent).not.toContain('hugging face');
     expect(q('setup-snap')!.dataset.state).toBe('todo');
     expect(q('setup-snap-later')).not.toBeNull();
     expect(q('onboarding-perm-screen-recording-state')).toBeNull();
@@ -167,7 +169,7 @@ describe('first-run setup: flow then snap on one screen (QRT-384)', () => {
     const { q, click, root } = await mount(host);
     await click('setup-flow-start');
     await emitPerms(host, { microphone: 'granted' });
-    expect(q('setup-flow-ax')).not.toBeNull();
+    expect(q('setup-flow-ax-allow')).not.toBeNull();
     await click('setup-flow-ax-allow');
     expect(host.seen('permissions:request').at(-1)!.payload).toEqual({
       permission: 'accessibility',
@@ -202,7 +204,6 @@ describe('first-run setup: flow then snap on one screen (QRT-384)', () => {
     );
     await tick();
     expect(q('setup-flow')!.dataset.state).toBe('done');
-    expect(q('setup-flow-done')!.textContent).toContain('Hello there.');
     act(() => root.unmount());
   });
 
@@ -213,9 +214,7 @@ describe('first-run setup: flow then snap on one screen (QRT-384)', () => {
       speechInstalled: true,
     });
     const { q, click, root } = await mount(host);
-    expect(q('setup-flow-mic-allow')!.textContent).toBe(
-      'open microphone settings',
-    );
+    expect(q('setup-flow-mic-allow')!.textContent).toBe('open settings');
     await click('setup-flow-mic-allow');
     expect(host.seen('permissions:open-settings')[0]!.payload).toEqual({
       pane: 'microphone',
@@ -279,7 +278,7 @@ describe('first-run setup: flow then snap on one screen (QRT-384)', () => {
     const { q, root } = await mount(host);
     expect(q('setup-flow')).toBeNull();
     expect(q('setup-snap')!.dataset.state).toBe('active');
-    expect(q('setup-snap')!.textContent).toContain('1');
+    expect(q('setup-flow')).toBeNull();
     act(() => root.unmount());
   });
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Keys, SetupAsk, SetupStep, Text } from '@qrtz/ui';
+import { Button, Keys, SetupMoment } from '@qrtz/ui';
 import {
   SNAP_LABELS,
   snapStep,
@@ -14,12 +14,12 @@ import { useQrtz } from '@qrtz/core/react';
 const size = () => ({ w: window.innerWidth, h: window.innerHeight });
 
 /**
- * QRT-384: snap's step in the first-run setup. The shell mounts it with snap's own client (it reads `snap:status`,
- * as snap's page does) and passes the shared accessibility grant in; the try-it ticks itself off when snap resizes
- * this very window.
+ * QRT-384/385: snap's step in the first-run setup. The shell mounts it with snap's own client (it reads
+ * `snap:status`, as snap's page does) and passes the shared accessibility grant in; the try-it ticks itself off
+ * when snap resizes this very window. QRT-385 is visual only: one large icon, a short label, one button.
  */
 export function SnapSetup({
-  n,
+  n: _n,
   on,
   ax,
   waiting,
@@ -86,82 +86,79 @@ export function SnapSetup({
   if (step === 'off') return null;
   if (later && step !== 'done')
     return (
-      <SetupStep
-        n={n}
-        title="snap"
-        summary="put windows in place from the keyboard"
+      <SetupMoment
+        icon="layout"
+        label="snap"
         state="todo"
-        data-testid="setup-snap"
-      >
-        <SetupAsk
-          data-testid="setup-snap-later"
-          text={<Text muted>next, once flow is set up.</Text>}
-          action={
-            onNow ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={onNow}
-                data-testid="setup-snap-now"
-              >
-                set up snap now
-              </Button>
-            ) : null
-          }
-        />
-      </SetupStep>
-    );
-  const tryKey = snapTryShortcut(status?.registered);
-  return (
-    <SetupStep
-      n={n}
-      title="snap"
-      summary="put windows in place from the keyboard"
-      state={step === 'done' ? 'done' : 'active'}
-      data-testid="setup-snap"
-    >
-      {step === 'accessibility' ? (
-        <SetupAsk
-          data-testid="setup-snap-ax"
-          text="snap moves your windows for you: switch qrtz on under accessibility."
-          waiting={
-            waiting
-              ? 'switch qrtz on in system settings; this moves on by itself'
-              : null
-          }
-          action={
+        action={
+          onNow ? (
             <Button
-              variant="primary"
-              icon="open"
-              onClick={onAskAccessibility}
-              data-testid="setup-snap-ax-allow"
+              variant="ghost"
+              size="sm"
+              onClick={onNow}
+              data-testid="setup-snap-now"
             >
-              open accessibility settings
+              now
             </Button>
-          }
-        />
-      ) : null}
-      {step === 'starting' ? (
-        <SetupAsk
-          data-testid="setup-snap-starting"
-          text="snap is starting."
-          waiting="a moment"
-        />
-      ) : null}
-      {step === 'try' ? (
-        <Text data-testid="setup-snap-try">
-          try it: press <Keys>{tryKey.keys}</Keys> to{' '}
-          {tryKey.action === 'fullscreen'
-            ? 'make this window fill the screen'
-            : `snap this window to the ${SNAP_LABELS[tryKey.action]}`}
-          . every shortcut is on snap’s page.
-        </Text>
-      ) : null}
-      {step === 'done' ? (
-        <Text muted data-testid="setup-snap-done">
-          snapped. the same keys work on any window.
-        </Text>
-      ) : null}
-    </SetupStep>
+          ) : undefined
+        }
+        data-testid="setup-snap"
+        labelTestId="setup-snap-later"
+      />
+    );
+
+  const tryKey = snapTryShortcut(status?.registered);
+  if (step === 'accessibility')
+    return (
+      <SetupMoment
+        icon="accessibility"
+        label="accessibility"
+        info="snap moves your windows: switch qrtz on under accessibility."
+        waiting={waiting ? 'waiting…' : null}
+        action={
+          <Button
+            variant="primary"
+            icon="open"
+            onClick={onAskAccessibility}
+            data-testid="setup-snap-ax-allow"
+          >
+            open settings
+          </Button>
+        }
+        data-testid="setup-snap"
+        askId="setup-snap-ax"
+      />
+    );
+  if (step === 'starting')
+    return (
+      <SetupMoment
+        icon="layout"
+        label="starting"
+        waiting="a moment"
+        data-testid="setup-snap"
+        labelTestId="setup-snap-starting"
+      />
+    );
+  if (step === 'try')
+    return (
+      <SetupMoment
+        icon={<Keys size="lg">{tryKey.keys}</Keys>}
+        label="try it"
+        info={
+          tryKey.action === 'fullscreen'
+            ? 'press the keys to fill the screen. every shortcut is on snap’s page.'
+            : `press the keys to snap this window to the ${SNAP_LABELS[tryKey.action]}. every shortcut is on snap’s page.`
+        }
+        data-testid="setup-snap"
+        glyphTestId="setup-snap-try"
+      />
+    );
+  return (
+    <SetupMoment
+      icon="check"
+      label="snap"
+      state="done"
+      data-testid="setup-snap"
+    />
   );
 }

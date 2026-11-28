@@ -108,7 +108,9 @@ Feather icons only, through `<Icon name size>` (or `icon=` on `Button`/`IconButt
 | `icon.size.md` | `--q-icon-size-md` | `16` |
 | `icon.size.lg` | `--q-icon-size-lg` | `20` |
 | `icon.size.xl` | `--q-icon-size-xl` | `32` |
+| `icon.size.2xl` | `--q-icon-size-2xl` | `48` |
 | `icon.stroke` | `--q-icon-stroke` | `2` |
+| `icon.moment` | `--q-icon-moment` | `80` |
 
 ## Z-index
 
@@ -121,4 +123,4 @@ Feather icons only, through `<Icon name size>` (or `icon=` on `Button`/`IconButt
 | `z.toast` | `--q-z-toast` | `60` |
 | `z.tooltip` | `--q-z-tooltip` | `70` |
 
-_194 CSS variables in total._
+_196 CSS variables in total._

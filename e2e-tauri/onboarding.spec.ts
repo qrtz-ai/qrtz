@@ -85,8 +85,7 @@ test('first launch: one setup screen, flow then snap, each moving on by itself; 
 
   // One press: the model starts downloading (as flow) and macOS asks for the microphone (the mock grants).
   await page.getByTestId('setup-flow-start').click();
-  await expect(page.getByTestId('setup-flow-ax')).toBeVisible();
-  await expect(page.getByTestId('setup-flow-model')).toBeVisible();
+  await expect(page.getByTestId('setup-flow-ax-allow')).toBeVisible();
   const mine = await page.evaluate(() =>
     (
       window as unknown as {

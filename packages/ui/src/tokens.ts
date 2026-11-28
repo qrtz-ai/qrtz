@@ -156,8 +156,10 @@ export const tokens = {
   },
   /** Feather icon sizes (px squares) and stroke; use <Icon size>, never raw numbers. */
   icon: {
-    size: { xs: 12, sm: 14, md: 16, lg: 20, xl: 32 },
+    size: { xs: 12, sm: 14, md: 16, lg: 20, xl: 32, '2xl': 48 },
     stroke: 2,
+    /** QRT-385: the first-run setup's large glyph, with room for a progress ring around it. */
+    moment: 80,
   },
   /** One focus ring everywhere: keyboard focus shows a 2px ring in `color.ring`, offset 2px. */
   focus: { width: '2px', offset: '2px', style: 'solid' },

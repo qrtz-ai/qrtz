@@ -1,23 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Button,
-  Keys,
-  ModelRequirement,
-  SetupAsk,
-  SetupStep,
-  Text,
-  TextArea,
-  type ModelRequirementState,
-} from '@qrtz/ui';
+import { Button, Keys, SetupMoment, TextArea } from '@qrtz/ui';
 import {
   flowStep,
   heardSince,
   pushKeyLabel,
   setupModel,
+  setupModelProgress,
   toggleKeyLabel,
   type FlowStep,
   type LivePermission,
-  type SetupModel,
 } from '@qrtz/core';
 import { useQrtz, useSpeechSetup } from '@qrtz/core/react';
 
@@ -25,22 +16,14 @@ import { useQrtz, useSpeechSetup } from '@qrtz/core/react';
 export const FLOW_SETUP_NOTE =
   'the speech model downloads once from hugging face, is checked against the fingerprint built into qrtz, and stays on this mac.';
 
-const REQUIREMENT: Record<SetupModel, ModelRequirementState | null> = {
-  checking: null,
-  missing: 'missing',
-  downloading: 'downloading',
-  ready: 'ready',
-  error: 'error',
-  unavailable: 'unavailable',
-};
-
 /**
- * QRT-384: flow's step in the first-run setup. The shell mounts it with flow's own client (`talk`, as flow's page
- * runs), so the speech model download and the dictation it watches go through flow's capabilities; the macOS
- * permissions stay with the shell, which passes their live state in and asks for them (`onAsk`).
+ * QRT-384/385: flow's step in the first-run setup. The shell mounts it with flow's own client (`talk`, as flow's
+ * page runs), so the speech model download and the dictation it watches go through flow's capabilities; the macOS
+ * permissions stay with the shell, which passes their live state in and asks for them (`onAsk`). QRT-385 is visual
+ * only: one large icon, a short label, one button; the consent and "why" sit on the info mark.
  */
 export function FlowSetup({
-  n,
+  n: _n,
   on,
   pushKey,
   toggleHotkey,
@@ -97,154 +80,135 @@ export function FlowSetup({
 
   const hold = pushKeyLabel(pushKey);
   const toggle = toggleKeyLabel(toggleHotkey);
-  const req = REQUIREMENT[model];
-  // The model's line shows from the first press on (and whenever it's busy or failed), under the step's ask.
-  const modelLine =
-    req && step !== 'start' && step !== 'done' && model !== 'ready' ? (
-      <ModelRequirement
-        layout="row"
-        name="speech model"
-        purpose="turns what you say into text, on this mac"
-        state={req}
-        sizeBytes={speech?.latestBytes ?? (speech?.download.total || null)}
-        {...(model === 'downloading' && speech
-          ? {
-              progress: {
-                done: speech.download.done,
-                total: speech.download.total,
-                phase:
-                  speech.download.state === 'idle' ||
-                  speech.download.state === 'error'
-                    ? ('downloading' as const)
-                    : (speech.download.state as
-                        | 'downloading'
-                        | 'paused'
-                        | 'checking'
-                        | 'installing'),
-              },
-            }
-          : {})}
-        error={error ?? speech?.download.error ?? null}
-        onDownload={() => void download()}
-        onRetry={() => void download()}
-        data-testid="setup-flow-model"
+  const ring =
+    model === 'downloading' ? (setupModelProgress(speech) ?? true) : null;
+
+  if (step === 'start')
+    return (
+      <SetupMoment
+        icon="mic"
+        label="flow"
+        info={FLOW_SETUP_NOTE}
+        showInfo
+        action={
+          <Button
+            variant="primary"
+            onClick={start}
+            data-testid="setup-flow-start"
+          >
+            set up flow
+          </Button>
+        }
+        data-testid="setup-flow"
       />
-    ) : null;
+    );
+
+  if (step === 'microphone')
+    return (
+      <SetupMoment
+        icon="mic"
+        label="microphone"
+        progress={ring}
+        info={
+          mic === 'denied'
+            ? 'the microphone is off for qrtz: switch it on in system settings.'
+            : 'flow listens only while you hold the key.'
+        }
+        waiting={
+          waitingFor === 'microphone' && mic !== 'denied' ? 'waiting…' : null
+        }
+        action={
+          <Button
+            variant="primary"
+            icon={mic === 'denied' ? 'open' : 'mic'}
+            onClick={() => onAsk('microphone')}
+            data-testid="setup-flow-mic-allow"
+          >
+            {mic === 'denied' ? 'open settings' : 'allow'}
+          </Button>
+        }
+        data-testid="setup-flow"
+        askId="setup-flow-mic"
+      />
+    );
+
+  if (step === 'accessibility')
+    return (
+      <SetupMoment
+        icon="accessibility"
+        label="accessibility"
+        progress={ring}
+        info="flow types where your cursor is; snap uses the same switch."
+        waiting={waitingFor === 'accessibility' ? 'waiting…' : null}
+        action={
+          <Button
+            variant="primary"
+            icon="open"
+            onClick={() => onAsk('accessibility')}
+            data-testid="setup-flow-ax-allow"
+          >
+            open settings
+          </Button>
+        }
+        data-testid="setup-flow"
+        askId="setup-flow-ax"
+      />
+    );
+
+  if (step === 'model')
+    return (
+      <SetupMoment
+        icon="download"
+        label="downloading"
+        state="active"
+        progress={ring}
+        info={error ?? speech?.download.error ?? FLOW_SETUP_NOTE}
+        showInfo={!!(error ?? speech?.download.error)}
+        action={
+          model === 'error' ? (
+            <Button
+              variant="primary"
+              onClick={() => void download()}
+              data-testid="setup-flow-model-retry"
+            >
+              retry
+            </Button>
+          ) : undefined
+        }
+        data-testid="setup-flow-model"
+        labelTestId="setup-flow-model-wait"
+      />
+    );
+
+  if (step === 'try')
+    return (
+      <SetupMoment
+        icon={<Keys size="lg">{hold ?? toggle ?? 'fn'}</Keys>}
+        label={hold ? `hold ${hold}` : toggle ? `press ${toggle}` : 'try it'}
+        info="say something, then let go. it works in any app the same way."
+        data-testid="setup-flow"
+        labelTestId="setup-flow-try"
+      >
+        <TextArea
+          aria-label="try flow here"
+          placeholder={live || 'say something'}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          autoFocus
+          rows={2}
+          data-testid="setup-flow-try-box"
+        />
+      </SetupMoment>
+    );
 
   return (
-    <SetupStep
-      n={n}
-      title="flow"
-      summary="talk instead of typing, in any app"
-      state={step === 'done' ? 'done' : 'active'}
+    <SetupMoment
+      icon="check"
+      label="flow"
+      state="done"
+      info={heard ? `flow heard you: “${heard}”.` : undefined}
       data-testid="setup-flow"
-    >
-      {step === 'start' ? (
-        <>
-          <SetupAsk
-            text="flow needs its speech model and your microphone to hear you."
-            action={
-              <Button
-                variant="primary"
-                onClick={start}
-                data-testid="setup-flow-start"
-              >
-                set up flow
-              </Button>
-            }
-          />
-          <Text variant="caption" muted data-testid="setup-flow-note">
-            {FLOW_SETUP_NOTE}
-          </Text>
-        </>
-      ) : null}
-      {step === 'microphone' ? (
-        <SetupAsk
-          data-testid="setup-flow-mic"
-          text={
-            mic === 'denied'
-              ? 'the microphone is off for qrtz: switch it on in system settings, and flow can hear you.'
-              : 'flow listens only while you hold the key: allow the microphone.'
-          }
-          waiting={
-            waitingFor === 'microphone' && mic !== 'denied'
-              ? 'waiting for macos…'
-              : null
-          }
-          action={
-            <Button
-              variant="primary"
-              icon={mic === 'denied' ? 'open' : 'mic'}
-              onClick={() => onAsk('microphone')}
-              data-testid="setup-flow-mic-allow"
-            >
-              {mic === 'denied'
-                ? 'open microphone settings'
-                : 'allow microphone'}
-            </Button>
-          }
-        />
-      ) : null}
-      {step === 'accessibility' ? (
-        <SetupAsk
-          data-testid="setup-flow-ax"
-          text="flow types what you say where your cursor is: switch qrtz on under accessibility (snap uses the same switch)."
-          waiting={
-            waitingFor === 'accessibility'
-              ? 'switch qrtz on in system settings; this moves on by itself'
-              : null
-          }
-          action={
-            <Button
-              variant="primary"
-              icon="open"
-              onClick={() => onAsk('accessibility')}
-              data-testid="setup-flow-ax-allow"
-            >
-              open accessibility settings
-            </Button>
-          }
-        />
-      ) : null}
-      {step === 'model' ? (
-        <Text muted data-testid="setup-flow-model-wait">
-          all set on your side. flow can listen as soon as its speech model is
-          here; you can go on to snap meanwhile.
-        </Text>
-      ) : null}
-      {modelLine}
-      {step === 'try' ? (
-        <>
-          <Text data-testid="setup-flow-try">
-            {hold ? (
-              <>
-                try it: hold <Keys>{hold}</Keys>, say something, and let go.
-              </>
-            ) : toggle ? (
-              <>
-                try it: press <Keys>{toggle}</Keys>, say something, and press it
-                again.
-              </>
-            ) : (
-              'try it: set a talk key in flow’s settings, then say something.'
-            )}
-          </Text>
-          <TextArea
-            aria-label="try flow here"
-            placeholder={live || 'your words land here'}
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            autoFocus
-            rows={2}
-            data-testid="setup-flow-try-box"
-          />
-        </>
-      ) : null}
-      {step === 'done' ? (
-        <Text muted data-testid="setup-flow-done">
-          flow heard you: “{heard}”. it works in any app the same way.
-        </Text>
-      ) : null}
-    </SetupStep>
+      labelTestId="setup-flow-done"
+    />
   );
 }
