@@ -6,7 +6,6 @@ import {
   PermissionSetupList,
   PermissionSetupRow,
   Stack,
-  Text,
   type IconName,
   type PermissionSetupState,
 } from '@qrtz/ui';
@@ -267,9 +266,6 @@ function Steps({ onDone }: { onDone: () => void }) {
 
   return (
     <OnboardingFrame title="set up qrtz" data-testid="onboarding">
-      <Text data-testid="onboarding-intro" hidden>
-        set up
-      </Text>
       {error ? (
         <Callout tone="danger" title={error} data-testid="onboarding-error" />
       ) : null}
