@@ -107,6 +107,8 @@ public final class MacSnapBackend: NSObject, SnapBackend {
     var statusItem: NSStatusItem?
     var current: [SnapAction: SnapShortcut] = [:]
     let summon = MacSnapSummon()
+    /// QRT-381: drag a window to an edge or corner to snap it, like Windows.
+    lazy var drag = MacSnapDrag(system: system, engine: engine)
     let send: (String) -> Void
 
     /// `send` writes a line to the host (the status menu's "disable for <app>", and move outcomes).
@@ -165,6 +167,19 @@ public final class MacSnapBackend: NSObject, SnapBackend {
     }
 
     public var summonStatus: SnapSummonStatus { summon.status }
+
+    public func setDragSnap(_ on: Bool) {
+        drag.apply(MacSnapDrag.macTiling())
+        drag.set(on)
+    }
+
+    /// Read every second by the server: macOS's tiling switches are read fresh and handed to the tracker, so turning
+    /// macOS's off in System Settings gives snap those zones straight away.
+    public var dragStatus: SnapDragStatus {
+        let tiling = MacSnapDrag.macTiling()
+        drag.apply(tiling)
+        return SnapDragStatus(active: drag.active, macTiling: tiling)
+    }
 
     public func setDisabledApps(_ apps: Set<String>) {
         engine.disabledApps = apps

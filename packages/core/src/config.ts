@@ -156,7 +156,9 @@ export const ConfigSchema = z.object({
   /**
    * qrtz snap (ADR 0159), stored in snap's own settings file. `shortcuts` holds only the user's changes to
    * Spectacle's defaults (action → "ctrl+alt+right"; "" clears one); `disabledApps` are bundle ids snap leaves alone;
-   * `statusItem` shows snap's menu bar item with every action; `summon` is "summon agent" (off by default).
+   * `statusItem` shows snap's menu bar item with every action; `summon` is "summon agent" (off by default);
+   * `dragSnap` is drag to snap (QRT-381: drag a window to a screen edge or corner to snap it, like Windows; on by
+   * default).
    */
   snap: z
     .object({
@@ -174,6 +176,7 @@ export const ConfigSchema = z.object({
           name: z.string().max(255).default(''),
         })
         .prefault({}),
+      dragSnap: z.boolean().default(true),
     })
     .prefault({}),
 });

@@ -27,6 +27,7 @@ export type SnapSettingsSection = {
   disabledApps?: string[];
   statusItem?: boolean;
   summon?: { enabled?: boolean; bundleId?: string; name?: string };
+  dragSnap?: boolean;
 };
 
 /** The binding an action has after the user's changes ("" = cleared). */
@@ -307,6 +308,62 @@ export function SummonSection({
             </Callout>
           ) : null}
         </>
+      ) : null}
+    </SettingsSection>
+  );
+}
+
+/**
+ * QRT-381: drag to snap, Windows 11's Snap with the mouse. Drag a window by its title bar until the pointer touches the
+ * left or right edge (half), a corner (quarter) or the top (the whole screen); a preview shows where it goes and
+ * letting go snaps it. On by default. macOS 15+ has its own edge tiling: snap leaves the zones macOS handles to macOS
+ * and says how to switch macOS's off.
+ */
+export function DragSnapSection({
+  on,
+  status,
+  onChange,
+}: {
+  on: boolean;
+  status: SnapStatus | null;
+  onChange: (on: boolean) => void;
+}) {
+  const edges = !!status?.running && !!status.macTiling?.edges;
+  const top = !!status?.running && !!status.macTiling?.top;
+  const switches = [
+    edges ? '“drag windows to screen edges to tile”' : null,
+    top ? '“drag windows to menu bar to fill screen”' : null,
+  ].filter(Boolean);
+  return (
+    <SettingsSection
+      title="drag to snap"
+      description="drag a window by its title bar to the left or right edge to fill half the screen, into a corner for a quarter, or to the top to fill it. let go to snap; drag it away to get its old size back."
+      data-testid="snap-settings-drag"
+    >
+      <SettingRow label="snap windows dragged to the edges">
+        <Switch
+          label="drag to snap"
+          checked={on}
+          onChange={onChange}
+          data-testid="snap-drag-enabled"
+        />
+      </SettingRow>
+      {on && switches.length ? (
+        <Callout
+          tone="warning"
+          title={
+            edges && top
+              ? "macos's own tiling is on, so snap leaves the edges to it"
+              : edges
+                ? "macos's own tiling is on, so snap leaves the sides and corners to it"
+                : "macos's own tiling is on, so snap leaves the top edge to it"
+          }
+          data-testid="snap-drag-mac-tiling"
+        >
+          to snap like windows everywhere, open system settings → desktop &
+          dock, and under windows turn off {switches.join(' and ')}. snap picks
+          it up straight away.
+        </Callout>
       ) : null}
     </SettingsSection>
   );

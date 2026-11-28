@@ -1597,6 +1597,11 @@
         },
         "refused": {
           "undo": "another app uses these keys"
+        },
+        "dragSnap": true,
+        "macTiling": {
+          "edges": false,
+          "top": false
         }
       }
     },
@@ -1891,6 +1896,11 @@
       },
       "refused": {
         "undo": "another app uses these keys"
+      },
+      "dragSnap": true,
+      "macTiling": {
+        "edges": false,
+        "top": false
       }
     },
     "calendar:changed": {

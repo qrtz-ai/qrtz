@@ -11177,6 +11177,25 @@
           },
           "summonClash": {
             "type": "boolean"
+          },
+          "dragSnap": {
+            "type": "boolean"
+          },
+          "macTiling": {
+            "type": "object",
+            "properties": {
+              "edges": {
+                "type": "boolean"
+              },
+              "top": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "edges",
+              "top"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -12611,6 +12630,25 @@
           },
           "summonClash": {
             "type": "boolean"
+          },
+          "dragSnap": {
+            "type": "boolean"
+          },
+          "macTiling": {
+            "type": "object",
+            "properties": {
+              "edges": {
+                "type": "boolean"
+              },
+              "top": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "edges",
+              "top"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -14499,7 +14537,8 @@
           "enabled": false,
           "bundleId": "",
           "name": ""
-        }
+        },
+        "dragSnap": true
       }
     },
     "schema": {
@@ -15031,13 +15070,18 @@
                 "name"
               ],
               "additionalProperties": false
+            },
+            "dragSnap": {
+              "default": true,
+              "type": "boolean"
             }
           },
           "required": [
             "shortcuts",
             "disabledApps",
             "statusItem",
-            "summon"
+            "summon",
+            "dragSnap"
           ],
           "additionalProperties": false
         }
