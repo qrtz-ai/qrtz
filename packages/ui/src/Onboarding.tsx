@@ -5,6 +5,7 @@ import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { DragStrip, Page } from './Layout';
 import { Heading } from './Heading';
+import { Spinner } from './Spinner';
 import { Text } from './Text';
 import { useTheme } from './theme';
 
@@ -226,5 +227,160 @@ export function PermissionSetupRow({
         ) : null}
       </span>
     </li>
+  );
+}
+
+/** QRT-384: where one setup step stands. `active` is the one the user is on; `done` shows its check. */
+export type SetupStepState = 'todo' | 'active' | 'done';
+
+/**
+ * QRT-384: one step of the first-run setup (flow, snap): its number (a check once done), its name, a one-line
+ * "what it does", and its body: the one thing to do now (a button, a waiting line or a try-it). A done step folds
+ * to its header and its last line; the screen is one column of these.
+ */
+export function SetupStep({
+  n,
+  title,
+  summary,
+  state,
+  children,
+  'data-testid': testId,
+}: {
+  n: number;
+  title: string;
+  /** What the app does, one line under the title. */
+  summary: string;
+  state: SetupStepState;
+  children?: ReactNode;
+  'data-testid'?: string;
+}) {
+  const t = useTheme();
+  const done = state === 'done';
+  return (
+    <section
+      data-testid={testId}
+      data-state={state}
+      aria-label={title}
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'auto minmax(0, 1fr)',
+        columnGap: t.space[3],
+        rowGap: t.space[3],
+        padding: t.space[5],
+        borderRadius: t.radius.lg,
+        border: `${tokens.border.hairline} solid ${state === 'active' ? t.color.borderStrong : t.color.border}`,
+        background: t.color.card,
+        boxShadow: state === 'active' ? t.shadow.raised : t.shadow.card,
+        minWidth: 0,
+      }}
+    >
+      <span
+        aria-hidden
+        style={{
+          width: t.space[6],
+          height: t.space[6],
+          borderRadius: t.radius.full,
+          display: 'grid',
+          placeItems: 'center',
+          background: done ? t.color.primary : 'transparent',
+          color: done ? t.color.primaryText : t.color.textMuted,
+          border: `${tokens.border.hairline} solid ${done ? t.color.primary : t.color.border}`,
+        }}
+      >
+        {done ? (
+          <Icon name="check" size="sm" />
+        ) : (
+          <Text variant="caption">{n}</Text>
+        )}
+      </span>
+      <span style={{ display: 'grid', gap: t.space[0.5], minWidth: 0 }}>
+        <Heading level={2} variant="h3">
+          {title}
+        </Heading>
+        <Text variant="caption" muted>
+          {summary.toLowerCase()}
+        </Text>
+      </span>
+      {children ? (
+        <div
+          style={{
+            gridColumn: '2',
+            display: 'grid',
+            gap: t.space[3],
+            minWidth: 0,
+          }}
+        >
+          {children}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** QRT-384: a key or shortcut the user presses ("fn", "⌥⌘ left"), set off from the sentence around it. */
+export function Keys({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <kbd
+      style={{
+        display: 'inline-block',
+        padding: `0 ${t.space[2]}`,
+        margin: `0 ${t.space[0.5]}`,
+        borderRadius: t.radius.sm,
+        border: `${tokens.border.hairline} solid ${t.color.borderStrong}`,
+        background: t.color.accent,
+        color: t.color.text,
+        boxShadow: t.shadow.card,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {children}
+    </kbd>
+  );
+}
+
+/**
+ * QRT-384: a step's one next thing: a sentence (why, or what to do) and at most one button. `waiting` shows a
+ * spinner line instead of the button: the step moves on by itself when the live state changes.
+ */
+export function SetupAsk({
+  text,
+  action,
+  waiting,
+  'data-testid': testId,
+}: {
+  text: ReactNode;
+  action?: ReactNode;
+  waiting?: string | null;
+  'data-testid'?: string;
+}) {
+  const t = useTheme();
+  return (
+    <div
+      data-testid={testId}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: t.space[3],
+        minWidth: 0,
+      }}
+    >
+      <Text style={{ flex: 1, minWidth: tokens.layout.cardMin }}>{text}</Text>
+      {waiting ? (
+        <span
+          role="status"
+          data-testid={testId ? `${testId}-waiting` : undefined}
+          style={{ display: 'flex', alignItems: 'center', gap: t.space[2] }}
+        >
+          <Spinner size={tokens.icon.size.sm} />
+          <Text variant="caption" muted>
+            {waiting}
+          </Text>
+        </span>
+      ) : (
+        action
+      )}
+    </div>
   );
 }

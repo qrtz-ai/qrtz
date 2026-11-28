@@ -253,7 +253,7 @@ describe('the permissions onboarding gate (ADR 0184)', () => {
       });
       expect(q('onboarding')).not.toBeNull();
       expect(q('nav-qrtz')).toBeNull();
-      await click('onboarding-skip');
+      await click('onboarding-continue');
       expect(q('onboarding')).toBeNull();
       expect(q('nav-apps')).not.toBeNull();
       await act(async () => requestNavigate({ app: 'qrtz', onboarding: true }));

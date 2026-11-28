@@ -27,3 +27,25 @@ export const NanoOpts = at('/note/settings');
 export const Qrtz = at('/qrtz');
 export const QrtzItem = at('/qrtz/item/echo');
 export const Opts = at('/qrtz/settings');
+
+/**
+ * QRT-384: the first-run setup. A story-level loader runs after the meta's, so its mock (a first run, nano not
+ * installed as in a release build) is the one the page uses.
+ */
+const firstRun = (query: Record<string, string>): Story => ({
+  args: { path: '/' },
+  loaders: [async () => ({ routes: await loadRoutes(query) })],
+});
+/** A fresh install: nothing granted, no speech model. */
+export const Onboarding = firstRun({
+  onboarding: '1',
+  mockPerms: 'denied',
+  mockSpeech: 'missing',
+  mockNano: 'missing',
+});
+/** Everything granted and the speech model here: both try-its. */
+export const OnboardingTry = firstRun({
+  onboarding: '1',
+  mockPerms: 'granted',
+  mockNano: 'missing',
+});

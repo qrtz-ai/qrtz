@@ -11,8 +11,13 @@ import {
   type PermissionSetupState,
 } from '@qrtz/ui';
 import {
+  createClient,
+  finishLabel,
   isHiddenExperiment,
+  isModuleOn,
   loadConfig,
+  type FlowStep,
+  type SnapStep,
   type CalendarAccess,
   type ModuleId,
   type OsPermission,
@@ -20,7 +25,9 @@ import {
   type SettingsPane,
 } from '@qrtz/core';
 import { QrtzClientProvider, useQrtz, useQrtzEvent } from '@qrtz/core/react';
-import { shellClient } from './shellClient';
+import { FlowSetup } from '@qrtz/feature-talk/setup';
+import { SnapSetup } from '@qrtz/feature-snap/setup';
+import { noTransport, shellClient } from './shellClient';
 
 /**
  * ADR 0184: the permissions qrtz can read and ask for up front, in the order the onboarding lists them. A row with
@@ -117,10 +124,16 @@ export function setupState(
   return 'checking';
 }
 
+/** Which of flow's and snap's permissions the setup asks for itself (nano's rows stay in their own list). */
+type SetupPermission = 'microphone' | 'accessibility';
+
 /**
- * The first-run permissions onboarding (ADR 0184; shell-owned, sub apps unmounted). It never downloads anything:
- * models stay in each app's detail on the qrtz page. Continue and skip both finish it (`onboarding:finish`, the
- * host writes `onboarding.done`); a permission left off is asked the first time an app needs it.
+ * The first-run setup (ADR 0184, QRT-384; shell-owned, sub apps unmounted): one screen, two steps. flow: one press
+ * downloads the speech model in the background and asks for the microphone, then accessibility, then "hold fn and
+ * say something". snap: "press ⌥⌘ left to snap this window". Each permission is asked when its step needs it, with
+ * one sentence on why; grants are read live (events, a 1 s re-read after an ask, window focus) and the step moves
+ * on by itself. The steps run under flow's and snap's own clients, as their pages do; the permissions stay with the
+ * shell. "finish later" / "open qrtz" finishes it (`onboarding:finish`); qrtz settings › permissions reopens it.
  */
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const client = useMemo(shellClient, []);
@@ -131,8 +144,14 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** A module step's own client (its view's identity and capabilities), as SubAppHost gives its view. */
+const moduleClient = (id: 'talk' | 'snap') =>
+  createClient(window.qrtzTransport ?? noTransport, id);
+
 function Steps({ onDone }: { onDone: () => void }) {
   const qrtz = useQrtz();
+  const talkClient = useMemo(() => moduleClient('talk'), []);
+  const snapClient = useMemo(() => moduleClient('snap'), []);
   const [perms, setPerms] = useState<PermissionsStatus | null>(null);
   const [asked, setAsked] = useState<{ p: OsPermission[]; at: number }>({
     p: [],
@@ -141,12 +160,15 @@ function Steps({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const live = useQrtzEvent('permissions:changed');
-  // Which apps are installed decides the rows (system audio only with nano), live as the host syncs qrtz.lock.
+  // Which apps are installed and on decides the steps and rows, live as the host syncs qrtz.lock.
   const [cfg, setCfg] = useState<Record<string, unknown> | null>(null);
   const liveCfg = useQrtzEvent('config:changed');
   const fail = (e: Error) => setError(e.message);
   const [cal, setCal] = useState<CalendarAccess | null>(null);
   const calShown = showCalendarRow(cfg);
+  const [flow, setFlow] = useState<FlowStep>('start');
+  const [snap, setSnap] = useState<SnapStep>('try');
+  const [snapNow, setSnapNow] = useState(false);
 
   const read = useCallback(
     () => void qrtz.invoke('permissions:get').then(setPerms, fail),
@@ -213,6 +235,13 @@ function Steps({ onDone }: { onDone: () => void }) {
       .invoke('permissions:open-settings', { pane })
       .then(() => read(), fail);
   };
+  // flow's and snap's asks: macOS's own prompt, or System Settings at the pane once macOS won't ask again.
+  const ask = (p: SetupPermission) =>
+    askAction(p, perms?.[p]) === 'open' ? open(p, p) : allow(p);
+  const waitingFor = (p: SetupPermission) =>
+    asked.p.includes(p) &&
+    perms?.[p] !== 'granted' &&
+    Date.now() - asked.at <= WATCH_MS;
   const restart = () =>
     void qrtz.invoke('app:restart').then(() => undefined, fail);
   const finish = () => {
@@ -224,88 +253,130 @@ function Steps({ onDone }: { onDone: () => void }) {
     });
   };
 
-  const rows = shown.map((d) => ({
-    ...d,
-    state: setupState(perms?.[d.id], d.id, asked.p.includes(d.id)),
-  }));
-  const allGranted = rows.every(
-    (r) => r.state === 'granted' || r.state === 'not-needed',
-  );
+  const c = cfg == null ? null : loadConfig(cfg);
+  const flowOn = !!c && isModuleOn(c, 'echo');
+  const snapOn = !!c && isModuleOn(c, 'snap');
+  // nano's rows (dev builds with nano installed): system audio and the optional calendar, as before.
+  const nanoRows = shown
+    .filter((d) => d.id !== 'microphone' && d.id !== 'accessibility')
+    .map((d) => ({
+      ...d,
+      state: setupState(perms?.[d.id], d.id, asked.p.includes(d.id)),
+    }));
+  const through = finishLabel(flowOn ? flow : 'off', snapOn ? snap : 'off');
 
   return (
-    <OnboardingFrame
-      title="set up qrtz"
-      data-testid="onboarding"
-      actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={finish}
-          disabled={finishing}
-          data-testid="onboarding-skip"
-        >
-          skip
-        </Button>
-      }
-    >
+    <OnboardingFrame title="set up qrtz" data-testid="onboarding">
       <Text muted data-testid="onboarding-intro">
-        {shown.some((d) => d.id === 'screen-recording')
-          ? 'qrtz needs a few macos permissions to hear you, record calls and type for you.'
-          : 'qrtz needs a few macos permissions to hear you and type for you.'}{' '}
-        allow them now, or skip: each one is asked again the first time an app
-        needs it.
+        two quick steps. skip either one and finish later in qrtz settings ›
+        permissions.
       </Text>
       {error ? (
         <Callout tone="danger" title={error} data-testid="onboarding-error" />
       ) : null}
-      <PermissionSetupList aria-label="permissions">
-        {rows.map((r) => (
-          <PermissionSetupRow
-            key={r.id}
-            id={r.id}
-            icon={r.icon}
-            label={r.label}
-            reason={r.reason}
-            state={r.state}
-            {...(r.state === 'not-granted'
-              ? { onAllow: () => allow(r.id) }
-              : {})}
-            {...(r.state === 'not-granted' || r.state === 'needs-restart'
-              ? { onOpenSettings: () => open(r.id, r.pane) }
-              : {})}
-            {...(r.state === 'needs-restart' ? { onRestart: restart } : {})}
-          />
-        ))}
-        {calShown ? (
-          <PermissionSetupRow
-            id="calendar"
-            icon="calendar"
-            label="calendar (optional)"
-            reason={
-              cal?.access === 'denied'
-                ? 'turned off: allow qrtz in system settings › privacy › calendars'
-                : "nano names notes after your meetings and lists what's next; read only, never leaves your mac"
-            }
-            state={calState}
-            {...(calState === 'not-granted' && cal?.access !== 'denied'
-              ? { onAllow: connectCalendar }
-              : {})}
-          />
-        ) : null}
-      </PermissionSetupList>
+      {c == null ? null : (
+        <>
+          <QrtzClientProvider client={talkClient}>
+            <FlowSetup
+              n={1}
+              on={flowOn}
+              pushKey={c.talk.pushKey}
+              toggleHotkey={c.talk.toggleHotkey}
+              mic={perms?.microphone}
+              ax={perms?.accessibility}
+              waitingFor={
+                waitingFor('microphone')
+                  ? 'microphone'
+                  : waitingFor('accessibility')
+                    ? 'accessibility'
+                    : null
+              }
+              onAsk={ask}
+              onStep={setFlow}
+            />
+          </QrtzClientProvider>
+          <QrtzClientProvider client={snapClient}>
+            <SnapSetup
+              n={flowOn ? 2 : 1}
+              on={snapOn}
+              ax={perms?.accessibility}
+              waiting={waitingFor('accessibility')}
+              later={
+                flowOn &&
+                !snapNow &&
+                (flow === 'start' ||
+                  flow === 'microphone' ||
+                  flow === 'accessibility')
+              }
+              onNow={() => setSnapNow(true)}
+              onAskAccessibility={() => ask('accessibility')}
+              onStep={setSnap}
+            />
+          </QrtzClientProvider>
+        </>
+      )}
+      {nanoRows.length || calShown ? (
+        <PermissionSetupList aria-label="nano permissions">
+          {nanoRows.map((r) => (
+            <PermissionSetupRow
+              key={r.id}
+              id={r.id}
+              icon={r.icon}
+              label={r.label}
+              reason={r.reason}
+              state={r.state}
+              {...(r.state === 'not-granted'
+                ? { onAllow: () => allow(r.id) }
+                : {})}
+              {...(r.state === 'not-granted' || r.state === 'needs-restart'
+                ? { onOpenSettings: () => open(r.id, r.pane) }
+                : {})}
+              {...(r.state === 'needs-restart' ? { onRestart: restart } : {})}
+            />
+          ))}
+          {calShown ? (
+            <PermissionSetupRow
+              id="calendar"
+              icon="calendar"
+              label="calendar (optional)"
+              reason={
+                cal?.access === 'denied'
+                  ? 'turned off: allow qrtz in system settings › privacy › calendars'
+                  : "nano names notes after your meetings and lists what's next; read only, never leaves your mac"
+              }
+              state={calState}
+              {...(calState === 'not-granted' && cal?.access !== 'denied'
+                ? { onAllow: connectCalendar }
+                : {})}
+            />
+          ) : null}
+        </PermissionSetupList>
+      ) : null}
       <Stack dir="row" justify="end" gap={2}>
-        {/* Hidden until config is read: the rows (and so "open qrtz" vs "continue") depend on it. */}
+        {/* Hidden until config is read: the steps (and so the label) depend on it. */}
         {cfg == null ? null : (
           <Button
-            variant="primary"
+            variant={through === 'open qrtz' ? 'primary' : 'secondary'}
             onClick={finish}
             disabled={finishing}
             data-testid="onboarding-continue"
           >
-            {allGranted ? 'open qrtz' : 'continue'}
+            {through}
           </Button>
         )}
       </Stack>
     </OnboardingFrame>
   );
+}
+
+/**
+ * How a step asks for a permission: macOS's own prompt (`request`: the microphone sheet, or accessibility's prompt
+ * plus its System Settings pane), or System Settings at the pane (`open`) once the microphone was refused (macOS
+ * never asks twice).
+ */
+export function askAction(
+  p: SetupPermission,
+  live: string | undefined,
+): 'request' | 'open' {
+  return p === 'microphone' && live === 'denied' ? 'open' : 'request';
 }

@@ -10,6 +10,9 @@ import {
   PermissionSetupRow,
   SettingRow,
   SettingsSection,
+  SetupAsk,
+  SetupStep,
+  Keys,
   Disclosure,
   Field,
   Input,
@@ -75,6 +78,49 @@ export const Onboarding: S = {
             state="not-needed"
           />
         </PermissionSetupList>
+      </OnboardingFrame>
+    </Frame>
+  ),
+};
+
+/** QRT-384: the first-run setup's steps: one done, one asking, one with its try-it, one waiting its turn. */
+export const SetupSteps: S = {
+  name: 'setup steps',
+  render: () => (
+    <Frame height={620}>
+      <OnboardingFrame title="set up qrtz">
+        <SetupStep
+          n={1}
+          title="flow"
+          summary="talk instead of typing, in any app"
+          state="done"
+        >
+          <Text muted>flow heard you. it works in any app the same way.</Text>
+        </SetupStep>
+        <SetupStep
+          n={2}
+          title="snap"
+          summary="put windows in place from the keyboard"
+          state="active"
+        >
+          <SetupAsk
+            text="snap moves your windows for you: switch qrtz on under accessibility."
+            action={
+              <Button variant="primary" icon="open" onClick={noop}>
+                open accessibility settings
+              </Button>
+            }
+          />
+          <SetupAsk
+            text="waiting on macos."
+            waiting="switch qrtz on in system settings"
+          />
+          <Text>
+            try it: press <Keys>⌥⌘ left</Keys> to snap this window to the left
+            half.
+          </Text>
+        </SetupStep>
+        <SetupStep n={3} title="later" summary="waits its turn" state="todo" />
       </OnboardingFrame>
     </Frame>
   ),

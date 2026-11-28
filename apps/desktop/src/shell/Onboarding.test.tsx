@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Onboarding, onboardingPermissions, setupState } from './Onboarding';
+import {
+  Onboarding,
+  askAction,
+  onboardingPermissions,
+  setupState,
+} from './Onboarding';
 import { fakeHost } from './onboarding.fake';
 
 // QRT-375: these suites exercise nano's rows as a dev build (?dev=1) with experimental apps on shows them.
@@ -93,30 +98,201 @@ describe('onboardingPermissions (ADR 0184 amendment)', () => {
   });
 });
 
-describe('permissions onboarding (ADR 0184)', () => {
-  it('without nano installed: only microphone and accessibility, never asks for system audio', async () => {
+describe('askAction (QRT-384)', () => {
+  it('asks macOS first; a refused microphone opens its System Settings pane (macOS never asks twice)', () => {
+    expect(askAction('microphone', 'not-determined')).toBe('request');
+    expect(askAction('microphone', undefined)).toBe('request');
+    expect(askAction('microphone', 'denied')).toBe('open');
+    // Accessibility's request is macOS's prompt plus its pane already.
+    expect(askAction('accessibility', 'denied')).toBe('request');
+  });
+});
+
+describe('first-run setup: flow then snap on one screen (QRT-384)', () => {
+  const emitPerms = async (
+    host: ReturnType<typeof fakeHost>,
+    p: Record<string, string>,
+  ) => {
+    Object.assign(host.state.perms, p);
+    await act(async () =>
+      host.emit('permissions:changed', { ...host.state.perms }),
+    );
+    await tick();
+  };
+
+  it('fresh install: one screen, flow first, snap waits its turn; all lowercase, no nano rows', async () => {
     const host = fakeHost({ nanoInstalled: false });
-    const { el, state, q, click, root } = await mount(host);
-    expect(state('microphone')).toBe('not granted');
-    expect(state('accessibility')).toBe('not granted');
+    const { el, q, root } = await mount(host);
+    expect(q('setup-flow')!.dataset.state).toBe('active');
+    expect(q('setup-flow-start')!.textContent).toBe('set up flow');
+    expect(q('setup-flow-note')!.textContent).toContain('hugging face');
+    expect(q('setup-snap')!.dataset.state).toBe('todo');
+    expect(q('setup-snap-later')).not.toBeNull();
     expect(q('onboarding-perm-screen-recording-state')).toBeNull();
     expect(el.textContent).not.toContain('system audio');
-    expect(el.textContent).not.toContain('record calls');
     expect(el.textContent).toBe(el.textContent!.toLowerCase());
-    // Everything listed granted is enough to say open qrtz (system audio isn't needed yet).
-    host.state.perms.microphone = 'granted';
+    expect(el.querySelector('[data-page]')).not.toBeNull();
+    // Opening the screen asks nothing and downloads nothing.
+    expect(host.seen('permissions:request')).toHaveLength(0);
+    expect(host.seen('speech:download')).toHaveLength(0);
+    expect(q('onboarding-continue')!.textContent).toBe('finish later');
+    act(() => root.unmount());
+  });
+
+  it('"set up flow" starts the model download as flow (talk) and asks for the microphone as the shell', async () => {
+    const host = fakeHost({ nanoInstalled: false });
+    host.state.grantOnRequest = false;
+    const { q, click, root } = await mount(host);
+    await click('setup-flow-start');
+    const dl = host.seen('speech:download');
+    expect(dl).toHaveLength(1);
+    expect(dl[0]!.payload).toEqual({ extensions: ['echo'] });
+    expect(dl[0]!.subApp).toBe('talk');
+    const ask = host.seen('permissions:request');
+    expect(ask.map((c) => c.payload)).toEqual([{ permission: 'microphone' }]);
+    expect(ask[0]!.subApp).toBe('shell');
+    // Still waiting on macOS: the step says so and doesn't ask again on its own.
+    expect(q('setup-flow-mic-waiting')).not.toBeNull();
+    // Nothing the shell sends touches speech; nothing flow's step sends touches permissions.
+    for (const c of host.state.calls) {
+      if (c.channel.startsWith('speech:')) expect(c.subApp).toBe('talk');
+      if (c.channel.startsWith('permissions:')) expect(c.subApp).toBe('shell');
+    }
+    act(() => root.unmount());
+  });
+
+  it('moves on by itself as grants land: microphone → accessibility → model → try it → heard', async () => {
+    const host = fakeHost({ nanoInstalled: false });
+    host.state.grantOnRequest = false;
+    const { q, click, root } = await mount(host);
+    await click('setup-flow-start');
+    await emitPerms(host, { microphone: 'granted' });
+    expect(q('setup-flow-ax')).not.toBeNull();
+    await click('setup-flow-ax-allow');
+    expect(host.seen('permissions:request').at(-1)!.payload).toEqual({
+      permission: 'accessibility',
+    });
+    expect(q('setup-flow-ax-waiting')).not.toBeNull();
+    // Granted in System Settings, seen on the next read (focus here): no relaunch.
     host.state.perms.accessibility = 'granted';
     await act(async () => window.dispatchEvent(new Event('focus')));
     await tick();
+    // The model is still downloading: progress shows, nothing waits on the user, snap is open.
+    expect(q('setup-flow-model-wait')).not.toBeNull();
+    expect(q('setup-flow-model')).not.toBeNull();
+    expect(q('setup-snap')!.dataset.state).toBe('active');
+    expect(q('setup-snap-try')!.textContent).toContain('⌥⌘ left');
+    host.state.speech = {
+      ...host.state.speech,
+      installed: '1.0.0',
+      download: { state: 'idle', done: 0, total: 0 },
+    };
+    await act(async () => host.emit('speech:status', host.state.speech));
+    await tick();
+    expect(q('setup-flow-try')!.textContent).toContain('hold fn');
+    // A dictation that finished after the step opened ticks it off.
+    await act(async () =>
+      host.emit('talk:state', {
+        phase: 'idle',
+        text: '',
+        partial: '',
+        level: 0,
+        last: { at: Date.now() + 1, text: 'Hello there.' },
+      }),
+    );
+    await tick();
+    expect(q('setup-flow')!.dataset.state).toBe('done');
+    expect(q('setup-flow-done')!.textContent).toContain('Hello there.');
+    act(() => root.unmount());
+  });
+
+  it('a refused microphone opens its System Settings pane instead of asking again', async () => {
+    const host = fakeHost({
+      nanoInstalled: false,
+      perms: { microphone: 'denied' },
+      speechInstalled: true,
+    });
+    const { q, click, root } = await mount(host);
+    expect(q('setup-flow-mic-allow')!.textContent).toBe(
+      'open microphone settings',
+    );
+    await click('setup-flow-mic-allow');
+    expect(host.seen('permissions:open-settings')[0]!.payload).toEqual({
+      pane: 'microphone',
+    });
+    expect(host.seen('permissions:request')).toHaveLength(0);
+    act(() => root.unmount());
+  });
+
+  it('snap ticks itself off when this window is resized (snap moved it), and both done says open qrtz', async () => {
+    const host = fakeHost({
+      nanoInstalled: false,
+      speechInstalled: true,
+      perms: { microphone: 'granted', accessibility: 'granted' },
+    });
+    const { q, root } = await mount(host);
+    expect(q('setup-snap-try')).not.toBeNull();
+    expect(host.seen('snap:status')[0]!.subApp).toBe('snap');
+    await act(async () => {
+      Object.defineProperty(window, 'innerWidth', {
+        value: window.innerWidth + 300,
+        configurable: true,
+      });
+      window.dispatchEvent(new Event('resize'));
+    });
+    await tick();
+    expect(q('setup-snap')!.dataset.state).toBe('done');
+    expect(q('onboarding-continue')!.textContent).toBe('finish later');
+    await act(async () =>
+      host.emit('talk:state', {
+        phase: 'idle',
+        text: '',
+        partial: '',
+        level: 0,
+        last: { at: Date.now() + 1, text: 'hi' },
+      }),
+    );
+    await tick();
     expect(q('onboarding-continue')!.textContent).toBe('open qrtz');
-    await click('onboarding-continue');
-    expect(
-      host
-        .seen('permissions:request')
-        .concat(host.seen('permissions:open-settings'))
-        .map((c) => JSON.stringify(c.payload))
-        .join(),
-    ).not.toContain('screen-recording');
+    act(() => root.unmount());
+  });
+
+  it('"set up snap now" opens snap before flow is through, with its own accessibility ask', async () => {
+    const host = fakeHost({ nanoInstalled: false });
+    const { q, click, root } = await mount(host);
+    await click('setup-snap-now');
+    expect(q('setup-snap')!.dataset.state).toBe('active');
+    await click('setup-snap-ax-allow');
+    expect(host.seen('permissions:request')[0]!.payload).toEqual({
+      permission: 'accessibility',
+    });
+    act(() => root.unmount());
+  });
+
+  it('a switched-off app has no step; with both off the screen just finishes', async () => {
+    const host = fakeHost({
+      nanoInstalled: false,
+      config: {
+        modules: { nano: { installed: false }, echo: { enabled: false } },
+      },
+    });
+    const { q, root } = await mount(host);
+    expect(q('setup-flow')).toBeNull();
+    expect(q('setup-snap')!.dataset.state).toBe('active');
+    expect(q('setup-snap')!.textContent).toContain('1');
+    act(() => root.unmount());
+  });
+
+  it('nano installed (dev build): its system audio row lists below the steps, and needs restart after an ask', async () => {
+    const host = fakeHost();
+    host.state.grantOnRequest = false;
+    const { state, click, root } = await mount(host);
+    expect(state('screen-recording')).toBe('not granted');
+    expect(state('microphone')).toBeUndefined();
+    await click('onboarding-perm-screen-recording-open');
+    expect(state('screen-recording')).toBe('needs restart');
+    await click('onboarding-perm-screen-recording-restart');
+    expect(host.seen('app:restart')).toHaveLength(1);
     act(() => root.unmount());
   });
 
@@ -137,96 +313,19 @@ describe('permissions onboarding (ADR 0184)', () => {
     act(() => root.unmount());
   });
 
-  it('shows microphone, system audio and accessibility with their live state, all lowercase', async () => {
-    const host = fakeHost({ perms: { microphone: 'granted' } });
-    const { el, state, q, root } = await mount(host);
-    expect(state('microphone')).toBe('granted');
-    expect(state('screen-recording')).toBe('not granted');
-    expect(state('accessibility')).toBe('not granted');
-    expect(q('onboarding-perm-microphone-allow')).toBeNull();
-    expect(q('onboarding-perm-accessibility-allow')).not.toBeNull();
-    expect(el.textContent).toContain('system audio');
-    expect(el.textContent).toBe(el.textContent!.toLowerCase());
-    // The shared page layout.
-    expect(el.querySelector('[data-page]')).not.toBeNull();
-    // Nothing downloads from onboarding.
-    expect(host.state.calls.some((c) => c.channel.startsWith('speech:'))).toBe(
-      false,
-    );
-    act(() => root.unmount());
-  });
-
-  it('allow asks macOS for that permission and the row follows the answer', async () => {
+  it('finishes through the host (onboarding:finish), never config:set', async () => {
     const host = fakeHost();
-    const { state, click, root } = await mount(host);
-    await click('onboarding-perm-microphone-allow');
-    expect(host.seen('permissions:request')[0]!.payload).toEqual({
-      permission: 'microphone',
-    });
-    expect(state('microphone')).toBe('granted');
+    const { click, onDone, root } = await mount(host);
+    await click('onboarding-continue');
+    expect(host.seen('onboarding:finish')).toHaveLength(1);
+    expect(host.seen('config:set')).toHaveLength(0);
+    expect(host.state.done).toBe(true);
+    expect(onDone).toHaveBeenCalledOnce();
     act(() => root.unmount());
   });
 
-  it('settings opens the pane; system audio not on yet says needs restart and offers restart qrtz', async () => {
+  it('keeps the steps and the finish button hidden until config:get answers', async () => {
     const host = fakeHost();
-    host.state.grantOnRequest = false;
-    const { state, click, q, root } = await mount(host);
-    await click('onboarding-perm-screen-recording-open');
-    expect(host.seen('permissions:open-settings')[0]!.payload).toEqual({
-      pane: 'screen-recording',
-    });
-    expect(state('screen-recording')).toBe('needs restart');
-    await click('onboarding-perm-screen-recording-restart');
-    expect(host.seen('app:restart')).toHaveLength(1);
-    // Accessibility asked but still off is just not granted (no restart needed).
-    await click('onboarding-perm-accessibility-allow');
-    expect(state('accessibility')).toBe('not granted');
-    expect(q('onboarding-perm-accessibility-restart')).toBeNull();
-    act(() => root.unmount());
-  });
-
-  it('re-reads the status when the window regains focus, and on permissions:changed', async () => {
-    const host = fakeHost();
-    const { state, root } = await mount(host);
-    const before = host.seen('permissions:get').length;
-    host.state.perms.accessibility = 'granted';
-    await act(async () => window.dispatchEvent(new Event('focus')));
-    await tick();
-    expect(host.seen('permissions:get').length).toBe(before + 1);
-    expect(state('accessibility')).toBe('granted');
-    await act(async () =>
-      host.emit('permissions:changed', {
-        ...host.state.perms,
-        microphone: 'granted',
-      }),
-    );
-    await tick();
-    expect(state('microphone')).toBe('granted');
-    act(() => root.unmount());
-  });
-
-  it.each(['onboarding-continue', 'onboarding-skip'])(
-    '%s finishes through the host (onboarding:finish), never config:set',
-    async (button) => {
-      const host = fakeHost();
-      const { click, onDone, root } = await mount(host);
-      await click(button);
-      expect(host.seen('onboarding:finish')).toHaveLength(1);
-      expect(host.seen('config:set')).toHaveLength(0);
-      expect(host.state.done).toBe(true);
-      expect(onDone).toHaveBeenCalledOnce();
-      act(() => root.unmount());
-    },
-  );
-
-  it('keeps the continue button hidden until config:get answers', async () => {
-    const host = fakeHost({
-      perms: {
-        microphone: 'granted',
-        'screen-recording': 'granted',
-        accessibility: 'granted',
-      },
-    });
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const invoke = host.transport.invoke;
@@ -236,23 +335,11 @@ describe('permissions onboarding (ADR 0184)', () => {
     };
     const { q, root } = await mount(host);
     expect(q('onboarding-continue')).toBeNull();
-    expect(q('onboarding-skip')).not.toBeNull();
+    expect(q('setup-flow')).toBeNull();
     await act(async () => release());
     await tick();
-    expect(q('onboarding-continue')!.textContent).toBe('open qrtz');
-    act(() => root.unmount());
-  });
-
-  it('says open qrtz when everything is granted', async () => {
-    const host = fakeHost({
-      perms: {
-        microphone: 'granted',
-        'screen-recording': 'granted',
-        accessibility: 'granted',
-      },
-    });
-    const { q, root } = await mount(host);
-    expect(q('onboarding-continue')!.textContent).toBe('open qrtz');
+    expect(q('onboarding-continue')).not.toBeNull();
+    expect(q('setup-flow')).not.toBeNull();
     act(() => root.unmount());
   });
 });

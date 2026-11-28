@@ -77,6 +77,23 @@ cd apps/desktop && bun start   # tauri dev (or `bun run make` for the .app + .dm
 4. Add an event in Calendar.app starting in 2 min: within seconds (EKEventStoreChanged) it shows; at its start the meeting prompt appears (no auto-record unless auto-record is on). Record: the note is titled after the event.
 5. Revoke in System Settings › Privacy › Calendars: the block says access is off; nothing crashes.
 
+## First-run setup (QRT-384, 5 min)
+
+Reset first: quit qrtz, `tccutil reset Microphone ai.qrtz.desktop && tccutil reset Accessibility ai.qrtz.desktop`, set
+`"onboarding": {"done": false}` in config.json (or qrtz settings › permissions › set up), and remove flow's speech
+model from the apps page.
+
+1. [ ] One screen, "set up qrtz": flow is step 1, snap waits as step 2.
+2. [ ] "set up flow": the speech model starts downloading (progress on the step) and macOS's microphone prompt shows.
+       Allow: the step moves on to accessibility by itself.
+3. [ ] "open accessibility settings": System Settings opens at Accessibility. Switch qrtz on, come back: the step
+       moves on by itself (no relaunch), and snap opens.
+4. [ ] While the model is still coming, nothing blocks; "finish later" works and flow's page shows the same download.
+5. [ ] Model done: "hold fn and say something" with the box focused. Hold fn, speak, let go: the text lands in the box
+       and the step ticks off.
+6. [ ] Snap: press ⌥⌘ left: the setup window snaps to the left half and the step ticks off.
+7. [ ] Refuse the microphone once: the button becomes "open microphone settings" and opens that pane.
+
 ## Known gaps
 
 - **No real echo cancellation:** the echo gate is a heuristic. The upgrade path is FluidAudio LocalVQE AEC with the system tap as the far-end reference.

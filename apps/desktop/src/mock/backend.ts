@@ -4,7 +4,7 @@
 // finals) → stop → finalize/summary/index → done. Query params inject faults:
 //   ?mockFail=start-permission | summary-once | speech-once   ?seed=1 (one finished meeting)
 //   ?mockSpeed=<ms per tick>   ?mockSpeech=missing | installed (default installed; missing = a fresh install)
-//   ?mockPerms=denied (every OS permission starts not-determined)   ?theme=light | dark | system
+//   ?mockPerms=denied (every OS permission starts not-determined) | granted (every one granted)   ?theme=light | dark | system
 //   ?onboarding=1 (first run: the permissions onboarding shows, ADR 0184; otherwise it is already done)
 //   ?mockNano=missing (nano not installed: the host's modules.nano.installed is false; onboarding skips system audio)
 //   ?mockCalendar=denied | granted (ADR 0217: Apple Calendar access; default not-determined, connect grants it)
@@ -126,7 +126,14 @@ const SCRIPT = [
   { speaker: 'Ada Lovelace', text: 'Great, I will write the release notes.' },
 ];
 
-export function createMockBridge(): TauriBridge {
+export function createMockBridge(
+  opts: {
+    /** Query params over the page's own (a story's first run, QRT-384); the page's URL is the default. */
+    query?: Record<string, string>;
+  } = {},
+): TauriBridge {
+  const params = new URLSearchParams(window.location.search);
+  for (const [k, v] of Object.entries(opts.query ?? {})) params.set(k, v);
   let appUpdate: Json & { state: string; sizeBytes: number | null } =
     params.get('mockAppUpdate') === 'available'
       ? { ...ipcSamples['app-update:check'].response }
@@ -243,7 +250,13 @@ export function createMockBridge(): TauriBridge {
           'screen-recording': 'not-determined',
           microphone: 'not-determined',
         }
-      : { ...unknownPermissions };
+      : params.get('mockPerms') === 'granted'
+        ? {
+            accessibility: 'granted',
+            'screen-recording': 'granted',
+            microphone: 'granted',
+          }
+        : { ...unknownPermissions };
   const setSpeech = (download: Json, patch: Json = {}) => {
     speech = {
       ...speech,

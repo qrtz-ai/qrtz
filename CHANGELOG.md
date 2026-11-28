@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Feature: setting up qrtz is one screen with two steps. flow: one press starts the speech model downloading in the background and asks for the microphone, then accessibility, each with one line on why; each step moves on by itself the moment macOS says yes, no relaunch. Then try it right there: hold fn and say something. snap: press ⌥⌘ left and watch the setup window snap. Finish later any time from qrtz settings › permissions.
 - Fix: snap no longer snaps windows dragged to the edges of the screen; macOS 15+ already has that built in (System Settings → Desktop & Dock → Windows). Keyboard shortcuts are unchanged.
 
 ## 0.4.8 (2026-11-27)
