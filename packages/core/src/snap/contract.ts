@@ -162,13 +162,5 @@ export const SnapStatus = z.object({
     .optional(),
   /** Echo's push-to-talk key is right ⌘, half of summon's chord. */
   summonClash: z.boolean().optional(),
-  /** QRT-381: drag to snap is watching window drags. */
-  dragSnap: z.boolean().optional(),
-  /**
-   * macOS 15+'s own tiling switches (System Settings → Desktop & Dock → Windows): `edges` is "drag windows to screen
-   * edges to tile" (the sides and corners), `top` is "drag windows to menu bar to fill screen". Snap leaves the zones
-   * macOS handles to macOS.
-   */
-  macTiling: z.object({ edges: z.boolean(), top: z.boolean() }).optional(),
 });
 export type SnapStatus = z.infer<typeof SnapStatus>;

@@ -273,8 +273,6 @@ const snapSamples = {
       axTrusted: true,
       registered: { leftHalf: 'alt+cmd+left', rightHalf: 'alt+cmd+right' },
       refused: { undo: 'another app uses these keys' },
-      dragSnap: true,
-      macTiling: { edges: false, top: false },
     },
   },
   'snap:request-access': {

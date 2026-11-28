@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Feature: drag to snap, like Windows 11: drag a window by its title bar to the left or right screen edge for a half, into a corner for a quarter, or to the top edge to fill the screen; a translucent preview shows the zone and the window snaps on release; dragging a snapped window away restores its old size. Global mouse monitor + AX under qrtz's existing Accessibility grant (no new permission or entitlement). Stands down for the zones macOS 15+'s own edge tiling handles while that's on. Config `snap.dragSnap`, on by default (QRT-381)
+- Fix: remove drag to snap (QRT-381). It didn't work on Jared's Mac, and macOS 15+ already tiles windows dragged to the edges. Keyboard shortcuts are unchanged.
 
 ## 0.1.2 (2026-10-19)
 

@@ -14,15 +14,13 @@ import {
 } from '@qrtz/core/react';
 import { SETTINGS_PATH } from '@qrtz/core';
 import SnapSettings, {
-  DragSnapSection,
   ShortcutSections,
   SummonSection,
   type SnapSettingsSection,
 } from './SnapSettings';
 
 /**
- * qrtz snap (ADR 0159): drag to snap (QRT-381), the summon agent and every Spectacle action with its editable shortcut
- * are the main page.
+ * qrtz snap (ADR 0159): the summon agent and every Spectacle action with its editable shortcut are the main page.
  * Snap's opts modal (its sidebar row's ⋯) keeps only the menu bar item and the apps snap leaves alone. One settings read serves
  * both, so a change on either side shows on the other.
  */
@@ -117,11 +115,6 @@ export default function SnapView() {
           waiting={waiting}
           data-testid="snap-no-ax"
         >
-          <DragSnapSection
-            on={snap.dragSnap ?? true}
-            status={status}
-            onChange={(dragSnap) => set({ dragSnap })}
-          />
           <SummonSection
             summon={snap.summon ?? {}}
             status={status}

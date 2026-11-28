@@ -1,12 +1,11 @@
 // qrtz snap's wire (ADR 0159): newline-delimited JSON on stdio with the host, like ctrl's (ADR 0110).
 //   host → snap: {"type":"snap.configure","shortcuts":{"leftHalf":"alt+cmd+left",…},"disabledApps":[…],"statusItem":true}
-//                  "summon":{"enabled":true,"bundleId":"com.openai.chat","echoKey":"right-command"},"dragSnap":true
+//                  "summon":{"enabled":true,"bundleId":"com.openai.chat","echoKey":"right-command"}
 //                {"type":"snap.act","action":"leftHalf"}      (tests and the status menu's own path)
 //                {"type":"shutdown"}
 //   snap → host: {"type":"hello","features":["module:snap"],…}   first line, so the supervisor counts it running
 //                {"type":"snap.status","axTrusted":…,"registered":{action: binding},"refused":{action: reason},
-//                 "inputMonitoring":…,"summonActive":…,"apps":[{"bundleId","name"}],   apps only while summon is on
-//                 "dragSnap":…,"macTiling":{"edges":…,"top":…}}   drag to snap is watching; macOS's own tiling (QRT-381)
+//                 "inputMonitoring":…,"summonActive":…,"apps":[{"bundleId","name"}]}   apps only while summon is on
 //                {"type":"snap.disable-app","bundleId":"…","disabled":true}   the status menu's "disable for <app>"
 //                {"type":"snap.moved","action":"…"} / {"type":"snap.failed","action":"…","reason":"…"}
 // Foundation-only; window titles and app content never leave the helper (only bundle ids the user chose to disable).
@@ -17,8 +16,6 @@ public struct SnapConfig: Equatable {
     public var disabledApps: Set<String> = []
     public var statusItem = true
     public var summon = SnapSummonConfig()
-    /// QRT-381: drag a window to a screen edge or corner to snap it, like Windows. On unless switched off.
-    public var dragSnap = true
     public init() {}
 
     /// Parses a `snap.configure` line's fields; anything missing keeps its default.
@@ -29,7 +26,6 @@ public struct SnapConfig: Equatable {
         if let d = o["disabledApps"] as? [Any] { disabledApps = Set(d.compactMap { $0 as? String }) }
         if let b = o["statusItem"] as? Bool { statusItem = b }
         summon = SnapSummonConfig(json: o["summon"] as? [String: Any])
-        if let b = o["dragSnap"] as? Bool { dragSnap = b }
     }
 }
 
@@ -66,7 +62,7 @@ public enum SnapLines {
     }
 
     public static func status(axTrusted: Bool, registered: [SnapAction: SnapShortcut], refused: [SnapAction: String],
-                              summon: SnapSummonStatus = SnapSummonStatus(), drag: SnapDragStatus = SnapDragStatus()) -> String {
+                              summon: SnapSummonStatus = SnapSummonStatus()) -> String {
         var r: [String: String] = [:]
         for (a, s) in registered { r[a.rawValue] = s.description }
         var f: [String: String] = [:]
@@ -76,8 +72,6 @@ public enum SnapLines {
         if let apps = summon.apps {
             o["apps"] = apps.map { ["bundleId": $0.bundleId, "name": $0.name] }
         }
-        o["dragSnap"] = drag.active
-        o["macTiling"] = ["edges": drag.macTiling.edges, "top": drag.macTiling.top]
         return encode(o)
     }
 
@@ -106,25 +100,6 @@ public struct SnapSummonStatus: Equatable {
     }
 }
 
-/// macOS 15+'s own window tiling (System Settings → Desktop & Dock → Windows), which also acts on a drag to a screen
-/// edge: "drag windows to screen edges to tile" (`edges`, also its corners) and "drag windows to menu bar to fill
-/// screen" (`top`). Drag to snap stands down for whichever is on, so one drop never gets two moves.
-public struct SnapMacTiling: Equatable {
-    public var edges = false
-    public var top = false
-    public init(edges: Bool = false, top: Bool = false) { self.edges = edges; self.top = top }
-}
-
-/// Drag to snap's part of `snap.status`.
-public struct SnapDragStatus: Equatable {
-    /// The mouse monitor is installed (drag to snap is on and qrtz has Accessibility).
-    public var active = false
-    public var macTiling = SnapMacTiling()
-    public init(active: Bool = false, macTiling: SnapMacTiling = SnapMacTiling()) {
-        self.active = active; self.macTiling = macTiling
-    }
-}
-
 /// What the helper's hotkeys and menu drive. The macOS one registers Carbon hotkeys and moves windows through AX.
 public protocol SnapBackend: AnyObject {
     var axTrusted: Bool { get }
@@ -138,18 +113,12 @@ public protocol SnapBackend: AnyObject {
     /// turns on (`requestAccess`), never on a plain restart.
     func setSummon(_ c: SnapSummonConfig, requestAccess: Bool)
     var summonStatus: SnapSummonStatus { get }
-    /// QRT-381: watch (or stop watching) window drags for drag to snap.
-    func setDragSnap(_ on: Bool)
-    /// Drag to snap's state, with macOS's own tiling read fresh (the server asks every second).
-    var dragStatus: SnapDragStatus { get }
 }
 
 /// Backends without summon (tests' fakes, Linux) do nothing.
 public extension SnapBackend {
     func setSummon(_ c: SnapSummonConfig, requestAccess: Bool) {}
     var summonStatus: SnapSummonStatus { SnapSummonStatus() }
-    func setDragSnap(_ on: Bool) {}
-    var dragStatus: SnapDragStatus { SnapDragStatus() }
 }
 
 /// The helper's request loop, platform-free: configure → resolve shortcuts → register → report status.
@@ -159,7 +128,7 @@ public final class SnapServer {
     public private(set) var config = SnapConfig()
     /// The last status sent, so a change of the Accessibility grant re-sends it (nil before the first configure).
     var last: (axTrusted: Bool, registered: [SnapAction: SnapShortcut], refused: [SnapAction: String],
-               summon: SnapSummonStatus, drag: SnapDragStatus)?
+               summon: SnapSummonStatus)?
 
     public init(backend: SnapBackend, write: @escaping (String) -> Void) {
         self.backend = backend
@@ -184,7 +153,6 @@ public final class SnapServer {
         backend.setSummon(c.summon, requestAccess: turningOn)
         backend.setDisabledApps(c.disabledApps)
         backend.setStatusItem(c.statusItem)
-        backend.setDragSnap(c.dragSnap)
         let resolved = SnapShortcuts.resolve(overrides: c.overrides)
         var refused = resolved.refused
         var registered = resolved.shortcuts
@@ -193,24 +161,20 @@ public final class SnapServer {
             refused[a] = why
         }
         let summon = backend.summonStatus
-        let drag = backend.dragStatus
-        last = (backend.axTrusted, registered, refused, summon, drag)
-        write(SnapLines.status(axTrusted: backend.axTrusted, registered: registered, refused: refused, summon: summon,
-                               drag: drag))
+        last = (backend.axTrusted, registered, refused, summon)
+        write(SnapLines.status(axTrusted: backend.axTrusted, registered: registered, refused: refused, summon: summon))
     }
 
     /// Called every second by the helper: when the user switches qrtz on (or off) in System Settings the status
-    /// goes out again, so snap's view drops its prompt without a relaunch. The same goes for macOS's own tiling
-    /// switches (drag to snap's notice). Answers whether a line was sent.
+    /// goes out again, so snap's view drops its prompt without a relaunch. Answers whether a line was sent.
     @discardableResult
     public func refreshTrust() -> Bool {
         guard let l = last else { return false }
         let now = backend.axTrusted
         let summon = backend.summonStatus
-        let drag = backend.dragStatus
-        guard now != l.axTrusted || summon != l.summon || drag != l.drag else { return false }
-        last = (now, l.registered, l.refused, summon, drag)
-        write(SnapLines.status(axTrusted: now, registered: l.registered, refused: l.refused, summon: summon, drag: drag))
+        guard now != l.axTrusted || summon != l.summon else { return false }
+        last = (now, l.registered, l.refused, summon)
+        write(SnapLines.status(axTrusted: now, registered: l.registered, refused: l.refused, summon: summon))
         return true
     }
 }

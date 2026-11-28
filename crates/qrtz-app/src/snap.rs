@@ -22,8 +22,6 @@ pub fn configure_line(cfg: &Value) -> String {
         "disabledApps": s.get("disabledApps").cloned().unwrap_or_else(|| json!([])),
         "statusItem": s.get("statusItem").and_then(Value::as_bool).unwrap_or(true),
         "summon": summon_section(cfg),
-        // QRT-381: drag a window to a screen edge or corner to snap it, like Windows. On unless switched off.
-        "dragSnap": s.get("dragSnap").and_then(Value::as_bool).unwrap_or(true),
     });
     format!("{line}\n")
 }
@@ -134,7 +132,7 @@ impl SnapHost {
 
     fn idle() -> Value {
         json!({"running": false, "axTrusted": false, "registered": {}, "refused": {}, "inputMonitoring": false,
-               "summonActive": false, "dragSnap": false, "macTiling": {"edges": false, "top": false}})
+               "summonActive": false})
     }
 
     /// `snap:status`.
@@ -222,13 +220,6 @@ impl SnapHost {
                     "apps": summon_apps(&v["apps"]),
                     // Echo's push-to-talk key is right ⌘, half of summon's chord (the settings warn).
                     "summonClash": cfg["talk"]["pushKey"].as_str() == Some("right-command"),
-                    // QRT-381: drag to snap is watching, and which of macOS's own tiling switches are on (snap
-                    // stands down for those zones; the settings say so).
-                    "dragSnap": v["dragSnap"].as_bool().unwrap_or(false),
-                    "macTiling": {
-                        "edges": v["macTiling"]["edges"].as_bool().unwrap_or(false),
-                        "top": v["macTiling"]["top"].as_bool().unwrap_or(false),
-                    },
                 });
                 SnapLine::Status
             }
@@ -255,7 +246,7 @@ mod tests {
         assert_eq!(
             l,
             json!({"type": "snap.configure", "shortcuts": {}, "disabledApps": [], "statusItem": true,
-                   "summon": {"enabled": false, "bundleId": "", "echoKey": "fn"}, "dragSnap": true})
+                   "summon": {"enabled": false, "bundleId": "", "echoKey": "fn"}})
         );
         let cfg =
             json!({"snap": {"shortcuts": {"center": ""}, "disabledApps": ["com.a"], "statusItem": false}});
@@ -505,29 +496,5 @@ mod tests {
         assert_eq!(st["summonClash"], json!(false));
         h.on_line(line, &json!({"talk": {"pushKey": "right-command"}}));
         assert_eq!(h.status()["summonClash"], json!(true));
-    }
-
-    #[test]
-    fn configure_carries_drag_snap_on_by_default() {
-        let l: Value = serde_json::from_str(&configure_line(&json!({}))).unwrap();
-        assert_eq!(l["dragSnap"], json!(true));
-        let l: Value = serde_json::from_str(&configure_line(&json!({"snap": {"dragSnap": false}}))).unwrap();
-        assert_eq!(l["dragSnap"], json!(false));
-    }
-
-    #[tokio::test]
-    async fn status_carries_drag_snap_and_macos_tiling() {
-        let h = host();
-        let cfg = json!({});
-        let line = r#"{"type":"snap.status","axTrusted":true,"registered":{},"refused":{},"dragSnap":true,"macTiling":{"edges":true,"top":false}}"#;
-        assert_eq!(h.on_line(line, &cfg), SnapLine::Status);
-        let st = h.status();
-        assert_eq!(st["dragSnap"], json!(true));
-        assert_eq!(st["macTiling"], json!({"edges": true, "top": false}));
-        // An older helper says nothing: off, and no macOS tiling to warn about.
-        let line = r#"{"type":"snap.status","axTrusted":true,"registered":{},"refused":{},"macTiling":"x"}"#;
-        assert_eq!(h.on_line(line, &cfg), SnapLine::Status);
-        assert_eq!(h.status()["dragSnap"], json!(false));
-        assert_eq!(h.status()["macTiling"], json!({"edges": false, "top": false}));
     }
 }

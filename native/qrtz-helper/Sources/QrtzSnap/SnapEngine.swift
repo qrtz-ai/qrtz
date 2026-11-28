@@ -82,20 +82,6 @@ public final class SnapEngine<System: SnapWindowSystem> {
         return .moved(target)
     }
 
-    /// QRT-381: drag to snap dropped `e` (an app's window) in a zone: put it at `target` (AX) on the display whose
-    /// visible frame (Cocoa) is `visible`, through the same mover chain as a shortcut, and record it in the app's
-    /// history so the undo shortcut takes it back to `from`, where the drag started.
-    public func place(_ e: System.Element, bundleId: String, from: SnapRect, to target: SnapRect, visible: SnapRect) -> SnapOutcome {
-        if isDisabled(bundleId) { return .failed("snap is off for \(bundleId)") }
-        guard !system.isSheetOrDialog(e) else { return .failed("sheets and dialogs don't move") }
-        let history = histories[bundleId] ?? SnapHistory()
-        histories[bundleId] = history
-        if history.isEmpty { history.add(element: e, rect: from) }
-        history.add(element: e, rect: target)
-        moveChain(e, to: target, visible: visible)
-        return .moved(target)
-    }
-
     func replay(_ item: SnapHistory<System.Element>.Item?) -> SnapOutcome {
         guard let item else { return .failed("nothing to undo or redo") }
         let ph = system.primaryHeight
