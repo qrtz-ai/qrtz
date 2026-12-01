@@ -1,12 +1,14 @@
 //! QRT-388: Flow's opt-in Parakeet Ultra (`talk:ultra-model`, `talk:ultra-model-set`). Nothing is fetched until the
 //! user picks it; the download goes through the package manager (size + sha256 into the store), shows progress,
 //! links the helper's marked view `<models>/parakeet-ultra/`, runs the install hook (Flow re-sends
-//! `dictation.configure`) once; a damaged file fails with `checksum` and links nothing; delete removes the view and
-//! prunes the package. Served by the qrtz-speech test kit on loopback, with a small manifest of the real shape.
+//! `dictation.configure`) once; a damaged file fails with `checksum` and links nothing; delete removes the view,
+//! prunes the package, and unlinks Ultra's `store/.tmp/<sha>.part` and `.done`. GC never removes Ultra, and deleting
+//! Ultra leaves the default sets alone. Served by the qrtz-speech test kit on loopback, with a small manifest of the real shape.
 use qrtz_app::echo_ultra_model::{UltraModelSlot, DIR, PACKAGE};
 use qrtz_app::local_models::{LocalModels, Manifest, MARKER};
 use qrtz_speech::testkit::{sha, Server};
 use serde_json::json;
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -57,6 +59,7 @@ async fn ultra_downloads_only_when_picked_then_deletes() {
     let srv = Server::start().await;
     let m = serve(&srv, false);
     let total = m.total_size();
+    let shas = file_shas(&m);
     let root = tmp.path().join("models");
     let slot = UltraModelSlot::with_models(LocalModels::with_manifest(&root, m, Some(srv.base.clone())));
 
@@ -99,6 +102,7 @@ async fn ultra_downloads_only_when_picked_then_deletes() {
         !data.join("packages").join(PACKAGE).exists(),
         "pruned: nothing else needs it"
     );
+    assert_no_ultra_tmp(data, &shas);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -124,4 +128,75 @@ async fn a_damaged_ultra_file_fails_and_links_nothing() {
     assert_eq!(hooked.load(Ordering::SeqCst), 0);
     // Delete clears the failure.
     assert_eq!(slot.delete().await.unwrap().state, "not_installed");
+}
+
+fn file_shas(m: &Manifest) -> Vec<String> {
+    m.sets
+        .iter()
+        .flat_map(|s| s.files.iter().map(|f| f.sha256.clone()))
+        .collect()
+}
+
+fn assert_no_ultra_tmp(data: &Path, shas: &[String]) {
+    let tmp = data.join("store/.tmp");
+    for sha in shas {
+        assert!(!tmp.join(format!("{sha}.part")).exists(), "leftover {sha}.part");
+        assert!(!tmp.join(format!("{sha}.done")).exists(), "leftover {sha}.done");
+    }
+}
+
+/// A larger encoder so a throttled download can be cancelled while a `.part` is still on disk.
+fn serve_slow(srv: &Server) -> Manifest {
+    let rev = "e".repeat(40);
+    let enc: Vec<u8> = (0..3_000_000usize).map(|i| ((i % 251) as u8) ^ 3).collect();
+    let path = format!("org/ultra/resolve/{rev}/Encoder.mlmodelc/weights/weight.bin");
+    srv.put(&path, enc.clone());
+    srv.faults
+        .lock()
+        .unwrap()
+        .throttle
+        .insert(path, Duration::from_millis(40));
+    let vocab = br#"{"0":"a"}"#.to_vec();
+    srv.put(
+        &format!("org/ultra/resolve/{rev}/parakeet_vocab.json"),
+        vocab.clone(),
+    );
+    serde_json::from_value(json!({
+        "version": "1.0.0", "base": "https://huggingface.co",
+        "sets": [{"id": "echo-asr-ultra", "package": PACKAGE, "task": "asr", "dir": DIR, "repo": "org/ultra",
+                  "revision": rev, "files": [
+            {"remote": "Encoder.mlmodelc/weights/weight.bin", "path": "Encoder.mlmodelc/weights/weight.bin",
+             "size": enc.len(), "sha256": sha(&enc)},
+            {"remote": "parakeet_vocab.json", "path": "parakeet_vocab.json",
+             "size": vocab.len(), "sha256": sha(&vocab)}]}]
+    }))
+    .unwrap()
+}
+
+/// Cancelling (delete) an in-flight Ultra download must unlink `store/.tmp/<sha>.part` and `.done`.
+/// `tmp_keep_fn` lists Ultra's shas, so prune alone would leave up to ~600 MB.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancelled_ultra_download_unlinks_its_tmp_parts() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let srv = Server::start().await;
+    let m = serve_slow(&srv);
+    let shas = file_shas(&m);
+    let slot = UltraModelSlot::with_models(LocalModels::with_manifest(
+        data.join("models"),
+        m,
+        Some(srv.base.clone()),
+    ));
+    slot.download().await;
+    until("downloading", || slot.state().state == "downloading").await;
+    let tmpd = data.join("store/.tmp");
+    until("a resume leftover in store/.tmp", || {
+        shas.iter().any(|sha| tmpd.join(format!("{sha}.part")).is_file())
+    })
+    .await;
+    assert_eq!(slot.state().state, "downloading");
+    let st = slot.delete().await.unwrap();
+    assert_eq!(st.state, "not_installed", "{st:?}");
+    assert_no_ultra_tmp(data, &shas);
+    assert!(!data.join("models").join(DIR).exists());
 }

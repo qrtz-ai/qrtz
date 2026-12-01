@@ -633,6 +633,18 @@ impl LocalModels {
         }
         Ok(())
     }
+
+    /// QRT-388: unlink this manifest's `<sha>.part` and `<sha>.done` under `<data>/store/.tmp`, by exact name.
+    /// `delete` + prune leave them otherwise (`tmp_keep_fn` lists every Ultra file sha unconditionally).
+    pub fn unlink_tmp_parts(&self) -> std::io::Result<()> {
+        let shas: Vec<&str> = self
+            .manifest
+            .sets
+            .iter()
+            .flat_map(|s| s.files.iter().map(|f| f.sha256.as_str()))
+            .collect();
+        self.installer().store().unlink_tmp_parts(&shas)
+    }
 }
 
 /// Drop workspace requests `names` (no network: a remove plan fetches nothing) and prune what nothing needs now.

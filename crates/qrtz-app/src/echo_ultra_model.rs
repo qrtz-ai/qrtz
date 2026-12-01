@@ -180,9 +180,14 @@ impl UltraModelSlot {
             }
         }
         let models = self.models.clone();
-        tokio::task::spawn_blocking(move || models.delete())
-            .await
-            .map_err(|e| SpeechError::Invalid(e.to_string()))??;
+        tokio::task::spawn_blocking(move || {
+            models.delete()?;
+            // The pause keeps resume leftovers, and tmp_keep_fn lists Ultra's shas, so prune would leave them
+            // (up to ~600 MB). Unlink only this manifest's <sha>.part and <sha>.done, by exact name.
+            models.unlink_tmp_parts()
+        })
+        .await
+        .map_err(|e| SpeechError::Invalid(e.to_string()))??;
         *self.error.lock().unwrap_or_else(crate::poison::recover) = None;
         Ok(self.state())
     }

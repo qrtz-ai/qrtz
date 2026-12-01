@@ -151,6 +151,37 @@ impl Store {
             _ => Ok(()),
         }
     }
+
+    /// QRT-388: unlink `<sha>.part` and `<sha>.done` under `store/.tmp` for each sha256, by exact name, never
+    /// following symlinks (the same `O_DIRECTORY|O_NOFOLLOW` rules as the sweep). Missing files are fine. A name
+    /// that is not a regular file is left alone. Used when deleting an opt-in model whose shas `tmp_keep_fn`
+    /// would otherwise keep forever.
+    pub fn unlink_tmp_parts(&self, shas: &[&str]) -> std::io::Result<()> {
+        #[cfg(unix)]
+        {
+            unlink_tmp_parts_nofollow(&self.tmp(), shas)
+        }
+        #[cfg(not(unix))]
+        {
+            let tmp = self.tmp();
+            for sha in shas {
+                if !crate::manifest::is_sha256(sha) {
+                    continue;
+                }
+                for name in [format!("{sha}.part"), format!("{sha}.done")] {
+                    let p = tmp.join(name);
+                    match std::fs::symlink_metadata(&p) {
+                        Ok(m) if m.is_file() => match std::fs::remove_file(&p) {
+                            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+                            _ => {}
+                        },
+                        Ok(_) | Err(_) => {}
+                    }
+                }
+            }
+            Ok(())
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -168,6 +199,62 @@ fn link_or_copy(src: &Path, dest: &Path, executable: bool) -> std::io::Result<Li
     }
     std::fs::copy(src, dest)?;
     Ok(LinkMethod::Copy)
+}
+
+/// Open `store/.tmp` the way the sweep does and unlink only the named regular files, relative to that fd.
+#[cfg(unix)]
+#[allow(clippy::unnecessary_cast)]
+fn unlink_tmp_parts_nofollow(tmp: &Path, shas: &[&str]) -> std::io::Result<()> {
+    use rustix::fs::{fstat, openat, statat, unlinkat, AtFlags, FileType, Mode, OFlags, CWD};
+    let Some(store_dir) = tmp.parent() else {
+        return Ok(());
+    };
+    let Some(tmp_name) = tmp.file_name() else {
+        return Ok(());
+    };
+    let Ok(sfd) = openat(
+        CWD,
+        store_dir,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) else {
+        return Ok(());
+    };
+    let lst = match statat(&sfd, tmp_name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(m) if FileType::from_raw_mode(m.st_mode as _) == FileType::Directory => m,
+        _ => return Ok(()),
+    };
+    let Ok(fd) = openat(
+        &sfd,
+        tmp_name,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) else {
+        return Ok(());
+    };
+    let st = fstat(&fd).map_err(std::io::Error::from)?;
+    if st.st_dev != lst.st_dev || st.st_ino != lst.st_ino {
+        return Ok(()); // swapped between the stat and the open
+    }
+    for sha in shas {
+        if !crate::manifest::is_sha256(sha) {
+            continue;
+        }
+        for suffix in [".part", ".done"] {
+            let name = format!("{sha}{suffix}");
+            let Ok(st) = statat(&fd, name.as_str(), AtFlags::SYMLINK_NOFOLLOW) else {
+                continue;
+            };
+            if FileType::from_raw_mode(st.st_mode as _) != FileType::RegularFile {
+                continue;
+            }
+            match unlinkat(&fd, name.as_str(), AtFlags::empty()) {
+                Ok(()) | Err(rustix::io::Errno::NOENT) => {}
+                Err(x) => return Err(std::io::Error::from(x)),
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
