@@ -1,0 +1,107 @@
+# Flow speech model bake-off (bench/asr-models/README.md). Dev only: runs on pushes to bench/* branches that touch
+# bench/asr-models, or by hand. Read-only token, no secrets, no release or signing steps; downloads public models
+# from Hugging Face at pinned revisions and LibriSpeech from openslr.org. Results are artifacts only.
+name: asr-bench
+
+on:
+  push:
+    branches: ['bench/**']
+    paths: ['bench/asr-models/**', '.github/workflows/asr-bench.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  libri:
+    name: LibriSpeech eval set (300)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Download test-clean / test-other
+        run: |
+          mkdir -p ls && cd ls
+          for s in test-clean test-other; do
+            curl -fsSL --retry 5 "https://www.openslr.org/resources/12/$s.tar.gz" -o "$s.tar.gz" \
+              || curl -fsSL --retry 5 "https://us.openslr.org/resources/12/$s.tar.gz" -o "$s.tar.gz"
+            tar xzf "$s.tar.gz"
+          done
+      - name: Select the seeded subset
+        run: |
+          python3 bench/asr-models/prep-libri.py ls/LibriSpeech ls/libri.json
+          mkdir -p pack && python3 - <<'PY'
+          import json, os, shutil
+          items = json.load(open("ls/libri.json"))
+          for i in items:
+              d = os.path.join("pack", os.path.dirname(i["path"])); os.makedirs(d, exist_ok=True)
+              shutil.copy(os.path.join("ls/LibriSpeech", i["path"]), d)
+          json.dump(items, open("pack/libri.json", "w"), indent=1)
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: libri-300
+          path: pack
+          retention-days: 7
+
+  bench:
+    name: bench ${{ matrix.model }}
+    needs: libri
+    runs-on: macos-26
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [parakeet-v2, parakeet-v3, parakeet-ultra, phonon25-ane, fluid-speech-pro, bark3, thewhisper-turbo]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: libri-300
+          path: libri
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: bench/asr-models/.build
+          key: asr-bench-spm-${{ hashFiles('bench/asr-models/Package.swift', 'bench/asr-models/Package.resolved') }}
+      - name: Build
+        working-directory: bench/asr-models
+        run: |
+          swift --version
+          swift build -c release --product asr-bench
+      - name: Fetch ${{ matrix.model }}
+        run: |
+          python3 bench/asr-models/fetch.py "${{ matrix.model }}" "$RUNNER_TEMP/models"
+          du -sh "$RUNNER_TEMP/models/${{ matrix.model }}"
+      - name: Clips
+        run: |
+          bash bench/asr-models/prep-flow.sh "$RUNNER_TEMP/flow"
+          python3 - <<'PY'
+          import json, os
+          t = os.environ["RUNNER_TEMP"]
+          flow = json.load(open(f"{t}/flow/flow.json"))
+          ls = json.load(open("libri/libri.json"))
+          for i in ls: i["path"] = os.path.abspath(os.path.join("libri", i["path"]))
+          json.dump(flow + ls, open(f"{t}/clips.json", "w"))
+          print(len(flow), "flow +", len(ls), "LibriSpeech")
+          PY
+      - name: Run
+        run: |
+          set -euo pipefail
+          key="${{ matrix.model }}"; mkdir -p out
+          read -r engine version units < <(python3 -c "import json;m=json.load(open('bench/asr-models/models.json'))['$key'];print(m['engine'],m['version'],m.get('units','default'))")
+          bin="$(cd bench/asr-models && swift build -c release --show-bin-path)/asr-bench"
+          /usr/bin/time -l "$bin" --engine "$engine" --version "$version" --units "$units" \
+            --dir "$RUNNER_TEMP/models/$key" --clips "$RUNNER_TEMP/clips.json" --out "out/$key.json" --passes 4 \
+            2> >(tee "out/$key.stderr.log" >&2)
+          cp "$RUNNER_TEMP/models/$key/files.json" "out/$key.files.json"
+          sysctl -n machdep.cpu.brand_string hw.memsize hw.ncpu > "out/$key.machine.txt"; sw_vers >> "out/$key.machine.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: result-${{ matrix.model }}
+          path: out
+          retention-days: 30
