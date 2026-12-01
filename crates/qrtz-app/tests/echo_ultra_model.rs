@@ -200,3 +200,184 @@ async fn a_cancelled_ultra_download_unlinks_its_tmp_parts() {
     assert_no_ultra_tmp(data, &shas);
     assert!(!data.join("models").join(DIR).exists());
 }
+
+// ----------------------------------------------------------------------------------------
+// GC (Bozniak, PR #7 condition 3): Ultra is never an orphaned app request; a default-set
+// sync_views / delete / prune leaves it; deleting Ultra leaves every default set alone.
+
+use qrtz_app::local_models::{orphaned_app_requests, DownloadControl};
+use qrtz_modules::qrtz_lock::{QrtzLock, Source};
+use serde_json::Value;
+
+/// (set id, package, dir) as in `local_models.json`.
+const SETS: [(&str, &str, &str); 4] = [
+    ("asr", "model.nemotron", "nemotron-560ms"),
+    ("diarizer", "model.nemotron-diarizer", "nemotron3-diarizer"),
+    ("echo", "model.localvqe", "localvqe"),
+    ("echo-asr", "model.parakeet-tdt-v2-en", "parakeet-tdt-v2"),
+];
+
+fn default_body(i: usize) -> Vec<u8> {
+    (0..4096 + i * 512)
+        .map(|n| (n % 251) as u8 ^ (i as u8 + 7))
+        .collect()
+}
+
+fn serve_defaults(srv: &Server) -> Manifest {
+    let sets: Vec<Value> = SETS
+        .iter()
+        .enumerate()
+        .map(|(i, (id, package, dir))| {
+            let b = default_body(i);
+            let rev = format!("{i}").repeat(40);
+            let repo = format!("org/{dir}");
+            srv.put(&format!("{repo}/resolve/{rev}/w.bin"), b.clone());
+            json!({"id": id, "package": package, "task": "asr", "dir": dir, "repo": repo, "revision": rev,
+                   "files": [{"remote": "w.bin", "path": "w.bin", "size": b.len(), "sha256": sha(&b)}]})
+        })
+        .collect();
+    serde_json::from_value(json!({"version": "1.0.0", "base": "https://huggingface.co", "sets": sets}))
+        .unwrap()
+}
+
+fn lock(data: &Path) -> QrtzLock {
+    QrtzLock::load(&data.join("qrtz.lock")).unwrap()
+}
+
+/// A signed, empty index on its own loopback server and its root pin: nano declares it reads its three models in
+/// its own process (ADR 0212), so like code they install only under a fresh signed list (ADR 0157 §6).
+async fn index() -> (tempfile::TempDir, Server, String) {
+    let out = tempfile::tempdir().unwrap();
+    let keys = qrtz_publish::keys::Keys::ephemeral();
+    let now = qrtz_publish::now_ms();
+    let (_, pin) = qrtz_publish::write_root(out.path(), &keys, None, 1, now).unwrap();
+    let spec = qrtz_publish::Spec {
+        team_id: qrtz_publish::dry_run::TEAM.into(),
+        packages: vec![],
+        pinned_models: vec![],
+        models: vec![],
+        revoked: vec![],
+    };
+    qrtz_publish::build(out.path(), &spec, &keys, now).unwrap();
+    let srv = Server::start().await;
+    fn put(dir: &Path, base: &Path, srv: &Server) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                put(&p, base, srv);
+            } else {
+                srv.put(
+                    &p.strip_prefix(base).unwrap().to_string_lossy(),
+                    std::fs::read(&p).unwrap(),
+                );
+            }
+        }
+    }
+    put(out.path(), out.path(), &srv);
+    (out, srv, pin)
+}
+
+async fn adopted(srv: &Server, data: &Path) -> LocalModels {
+    let (out, ix, pin) = index().await;
+    let models = LocalModels::with_manifest(data.join("models"), serve_defaults(srv), Some(srv.base.clone()))
+        .with_index(Some(pin), vec![ix.base.clone()]);
+    models
+        .download(false, &DownloadControl::default(), &|_| {})
+        .await
+        .unwrap();
+    drop((out, ix));
+    let l = lock(data);
+    for (_, package, _) in SETS {
+        assert!(l.workspace.dependencies.contains_key(package), "{package}");
+        assert_eq!(
+            l.get(package, "1.0.0").unwrap().source,
+            Source::Pinned,
+            "{package}"
+        );
+    }
+    models
+}
+
+/// With Ultra installed, the default manifest's `orphaned_app_requests`, `sync_views`, `delete` and prune
+/// leave Ultra's request, package and `models/parakeet-ultra` view intact.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn gc_never_removes_ultra() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let srv = Server::start().await;
+    let main = adopted(&srv, data).await;
+    let um = serve(&srv, false);
+    let slot = UltraModelSlot::with_models(LocalModels::with_manifest(
+        data.join("models"),
+        um,
+        Some(srv.base.clone()),
+    ));
+    slot.download().await;
+    until("ultra installed", || slot.state().state == "installed").await;
+    let l = lock(data);
+    assert!(
+        orphaned_app_requests(&l).is_empty(),
+        "{:?}",
+        orphaned_app_requests(&l)
+    );
+    assert_eq!(main.sync_views(), Vec::<String>::new());
+    let l = lock(data);
+    assert!(
+        l.workspace.dependencies.contains_key(PACKAGE),
+        "request kept after sync_views"
+    );
+    assert!(
+        data.join(format!("models/{DIR}/{MARKER}")).is_file(),
+        "view kept after sync_views"
+    );
+    main.delete().unwrap();
+    let l = lock(data);
+    assert!(
+        l.workspace.dependencies.contains_key(PACKAGE),
+        "request kept after main delete"
+    );
+    assert!(
+        data.join(format!("models/{DIR}/{MARKER}")).is_file(),
+        "view kept after main delete"
+    );
+    assert!(
+        data.join(format!("packages/{PACKAGE}/1.0.0")).is_dir(),
+        "package kept after main delete+prune"
+    );
+    assert_eq!(slot.state().state, "installed");
+}
+
+/// Deleting Ultra leaves every default set's request, package and view alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn deleting_ultra_leaves_the_default_sets() {
+    let tmp = tempfile::tempdir().unwrap();
+    let data = tmp.path();
+    let srv = Server::start().await;
+    let _main = adopted(&srv, data).await;
+    let um = serve(&srv, false);
+    let slot = UltraModelSlot::with_models(LocalModels::with_manifest(
+        data.join("models"),
+        um,
+        Some(srv.base.clone()),
+    ));
+    slot.download().await;
+    until("ultra installed", || slot.state().state == "installed").await;
+    slot.delete().await.unwrap();
+    let l = lock(data);
+    for (_, package, dir) in SETS {
+        assert!(
+            l.workspace.dependencies.contains_key(package),
+            "{package} request kept"
+        );
+        assert!(
+            data.join(format!("packages/{package}/1.0.0/w.bin")).is_file(),
+            "{package} package kept"
+        );
+        assert!(
+            data.join(format!("models/{dir}/{MARKER}")).is_file(),
+            "{dir} view kept"
+        );
+    }
+    assert!(!l.workspace.dependencies.contains_key(PACKAGE));
+    assert!(!data.join(format!("models/{DIR}")).exists());
+}
