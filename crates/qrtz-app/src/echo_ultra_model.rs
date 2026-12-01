@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 pub const MANIFEST: &str = include_str!("echo_ultra_model.json");
-/// The `model.*` package Ultra is (what `pinned_users` maps to echo).
+/// The `model.*` package Ultra is (no module's qrtz.json lists it, so it is never cleaned up as orphaned).
 pub const PACKAGE: &str = "model.parakeet-ultra-en";
 /// The helper's view dir under `<data>/models` (mac `LocalModels.echoAsrUltra`).
 pub const DIR: &str = "parakeet-ultra";

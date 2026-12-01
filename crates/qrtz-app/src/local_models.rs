@@ -144,10 +144,6 @@ pub fn pinned_users(package: &str) -> Vec<String> {
         })
         .map(|m| m.id.clone())
         .collect();
-    // QRT-388: Flow's opt-in Parakeet Ultra is echo's too, though no manifest declares it (it is optional).
-    if package == crate::echo_ultra_model::PACKAGE {
-        out.push("echo".to_owned());
-    }
     out.sort();
     out.dedup();
     out
@@ -906,8 +902,9 @@ mod tests {
             assert_eq!(pinned_users(m), ["nano"], "{m}");
         }
         assert_eq!(pinned_users("model.laya"), ["ctrl"]);
-        // QRT-388: the opt-in Ultra is echo's, so it shows as used by echo and goes with it.
-        assert_eq!(pinned_users(crate::echo_ultra_model::PACKAGE), ["echo"]);
+        // QRT-388: the opt-in Ultra is in no module's qrtz.json (grant logic names no module), so it is never an
+        // orphaned app request: it stays until the user deletes it from flow's settings.
+        assert!(pinned_users(crate::echo_ultra_model::PACKAGE).is_empty());
         assert!(pinned_users("model.nobody").is_empty());
         // Every pinned set is some module's.
         for s in Manifest::pinned().sets {
