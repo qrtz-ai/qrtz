@@ -9,6 +9,7 @@ import {
 } from '@qrtz/ui';
 import { useModuleSettings } from '@qrtz/core/react';
 import { PillDevOpts } from './PillDevOpts';
+import { SpeechModelSettings } from './SpeechModelSettings';
 
 /** ADR 0146 M1.4: echo's own settings (the `talk` section, kept in echo's settings file), inside echo's view. */
 export default function TalkSettings() {
@@ -26,6 +27,7 @@ export default function TalkSettings() {
     echoGate?: boolean;
     saveHistory?: boolean;
     pillMotion?: unknown;
+    speechModel?: 'standard' | 'ultra';
   };
   const set = (p: Record<string, unknown>) => void patch('talk', p);
   const toggle = (
@@ -99,6 +101,7 @@ export default function TalkSettings() {
           (v) => set({ echoGate: v }),
         )}
       </SettingsSection>
+      <SpeechModelSettings value={talk.speechModel} />
       <SettingsSection title="text" data-testid="talk-settings-text">
         {toggle(
           'clean up text',
