@@ -93,6 +93,9 @@ pub struct AppService {
     /// ADR 0116: ctrl's Laya model (consent + download), behind `ctrl:model` / `ctrl:model-consent`.
     #[cfg(feature = "runtime")]
     ctrl_model: std::sync::OnceLock<Arc<crate::ctrl_model::CtrlModelSlot>>,
+    /// QRT-388: Flow's opt-in Parakeet Ultra, behind `talk:ultra-model`, `-use` and `-delete`.
+    #[cfg(feature = "runtime")]
+    ultra_model: std::sync::OnceLock<Arc<crate::echo_ultra_model::UltraModelSlot>>,
     speech_tap: std::sync::OnceLock<SpeechTap>,
     /// ADR 0146 M2.4: the per-module helpers (`QRTZ_MODULE_HELPERS=split`); unset = the one `helper`.
     module_helpers: std::sync::OnceLock<crate::module_helpers::ModuleHelpers>,
@@ -178,6 +181,8 @@ impl AppService {
             ctrl: std::sync::OnceLock::new(),
             #[cfg(feature = "runtime")]
             ctrl_model: std::sync::OnceLock::new(),
+            #[cfg(feature = "runtime")]
+            ultra_model: std::sync::OnceLock::new(),
             speech_tap: std::sync::OnceLock::new(),
             module_helpers: std::sync::OnceLock::new(),
             helpers_on: Mutex::default(),
@@ -351,6 +356,51 @@ impl AppService {
     #[cfg(feature = "runtime")]
     pub fn set_ctrl_model(&self, m: Arc<crate::ctrl_model::CtrlModelSlot>) {
         let _ = self.ctrl_model.set(m);
+    }
+
+    /// QRT-388: plug in Flow's Parakeet Ultra slot (set once by `build_app`; without it `talk:ultra-model*` is
+    /// `E_UNAVAILABLE`).
+    #[cfg(feature = "runtime")]
+    pub fn set_ultra_model(&self, m: Arc<crate::echo_ultra_model::UltraModelSlot>) {
+        let _ = self.ultra_model.set(m);
+    }
+
+    /// QRT-388: `talk:ultra-model` (state), `talk:ultra-model-use` (pick Ultra or v2; picking Ultra starts its
+    /// verified download) and `talk:ultra-model-delete` (remove it, back to v2). The pick is `talk.speechModel`,
+    /// written here so Flow re-sends `dictation.configure{asrModel}`; the helper loads Ultra only once it is on disk.
+    #[cfg(feature = "runtime")]
+    async fn ultra_model_channel(&self, channel: &str, p: Value) -> Result<Value, AppError> {
+        let Some(m) = self.ultra_model.get().cloned() else {
+            return Err(AppError::new(
+                ErrorCode::Unavailable,
+                "parakeet ultra is not available in this build",
+            )
+            .retryable(false));
+        };
+        let st = match channel {
+            "talk:ultra-model" => m.state(),
+            "talk:ultra-model-use" => {
+                let ultra = p
+                    .get("ultra")
+                    .and_then(Value::as_bool)
+                    .ok_or_else(|| AppError::new(ErrorCode::Validation, "ultra must be true or false"))?;
+                self.set_config(&json!({"talk": {"speechModel": if ultra { "ultra" } else { "standard" }}}))?;
+                if ultra {
+                    m.download().await
+                } else {
+                    m.state()
+                }
+            }
+            "talk:ultra-model-delete" => {
+                self.set_config(&json!({"talk": {"speechModel": "standard"}}))?;
+                m.delete().await.map_err(|e| {
+                    tracing::error!(err = %e, "flow: parakeet ultra delete");
+                    AppError::new(ErrorCode::Internal, "could not delete parakeet ultra")
+                })?
+            }
+            _ => return Err(AppError::new(ErrorCode::NotFound, "no such talk channel")),
+        };
+        serde_json::to_value(st).map_err(|_| AppError::new(ErrorCode::Internal, "parakeet ultra state"))
     }
 
     /// ctrl do (ADR 0214) has no scheduler: runs start from `ctrl:do` only. Kept as a no-op so the shell's
@@ -1307,6 +1357,10 @@ impl Handler for AppService {
                 r
             }
             Some("storage") => self.storage.call(channel, payload).await,
+            #[cfg(feature = "runtime")]
+            Some("talk") if channel.starts_with("talk:ultra-model") => {
+                self.ultra_model_channel(channel, payload).await
+            }
             Some("talk") => self.talk.call(channel, payload).await,
             Some("app") => self.app_channel(channel, payload, &ctx.sub_app).await,
             Some("ctrl") => self.ctrl_channel(channel, payload).await,

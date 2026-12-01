@@ -144,6 +144,10 @@ pub fn pinned_users(package: &str) -> Vec<String> {
         })
         .map(|m| m.id.clone())
         .collect();
+    // QRT-388: Flow's opt-in Parakeet Ultra is echo's too, though no manifest declares it (it is optional).
+    if package == crate::echo_ultra_model::PACKAGE {
+        out.push("echo".to_owned());
+    }
     out.sort();
     out.dedup();
     out
@@ -653,6 +657,8 @@ pub fn tmp_keep_fn(data: &Path, extra: Option<(Manifest, PathBuf)>) -> qrtz_modu
         let mut manifests = vec![
             Manifest::pinned(),
             crate::ctrl_model::CtrlManifest::pinned().manifest,
+            // QRT-388: Flow's opt-in Parakeet Ultra.
+            crate::echo_ultra_model::manifest(),
         ];
         // ADR 0212: no package name here. Every extension that declares reading models in its own process
         // downloads them under `<data>/models/<extension>/` (its own marker); the shared sets use `<data>/models/`.
@@ -900,6 +906,8 @@ mod tests {
             assert_eq!(pinned_users(m), ["nano"], "{m}");
         }
         assert_eq!(pinned_users("model.laya"), ["ctrl"]);
+        // QRT-388: the opt-in Ultra is echo's, so it shows as used by echo and goes with it.
+        assert_eq!(pinned_users(crate::echo_ultra_model::PACKAGE), ["echo"]);
         assert!(pinned_users("model.nobody").is_empty());
         // Every pinned set is some module's.
         for s in Manifest::pinned().sets {
