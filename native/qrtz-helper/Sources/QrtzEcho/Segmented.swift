@@ -443,10 +443,13 @@ public struct WordStitcher: Sendable {
 /// Echo's recogniser: a `BatchRecognizer` behind the streaming interface the engine drives, segmented at pauses.
 /// `transcript()` is the text of the segments decoded so far (no partials within a segment).
 public actor SegmentedTranscriber: PaddedFinishing {
-    public nonisolated let name: String
+    /// The `asr=` id: the given name, else the recogniser's own, read live (QRT-388: Parakeet reports the model it
+    /// has resident, v2 or Ultra).
+    public nonisolated var name: String { fixedName ?? batch.name }
+    private nonisolated let fixedName: String?
     public nonisolated var loadsInstantly: Bool { false }
     public nonisolated var latencyMs: Double { 0 }
-    let batch: BatchRecognizer
+    nonisolated let batch: BatchRecognizer
     let rule: SegmentRule
     var seg: PauseSegmenter
     /// Audio of the open segment, plus the overlap before it (global index `bufStart`).
@@ -468,7 +471,7 @@ public actor SegmentedTranscriber: PaddedFinishing {
     struct PendingCut { var at: Int; var lo: Int; var queued = false; var words: [(String, Double)]? }
 
     public init(_ batch: BatchRecognizer, rule: SegmentRule = SegmentRule(), name: String? = nil) {
-        self.batch = batch; self.rule = rule; self.name = name ?? batch.name
+        self.batch = batch; self.rule = rule; self.fixedName = name
         self.seg = PauseSegmenter(rule: rule)
         self.stats.peakGate = rule.segPeak
     }

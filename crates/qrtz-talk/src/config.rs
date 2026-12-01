@@ -25,6 +25,9 @@ pub struct TalkConfig {
     /// opts, forwarded as is in `dictation.configure{pillMotion}` (the helper clamps each value). None: not an
     /// object, so not sent, and the helper uses its snappy defaults.
     pub pill_motion: Option<Value>,
+    /// `talk.speechModel` (QRT-388): `standard` (the default) or `ultra` (the opt-in
+    /// Ultra, once downloaded). `dictation.configure{asrModel}`; anything else is `standard`.
+    pub speech_model: &'static str,
 }
 
 impl TalkConfig {
@@ -48,6 +51,10 @@ impl TalkConfig {
             show_pill: b("showPill", true),
             echo_gate: b("echoGate", true),
             pill_motion: t["pillMotion"].is_object().then(|| t["pillMotion"].clone()),
+            speech_model: match t["speechModel"].as_str() {
+                Some("ultra") => "ultra",
+                _ => "standard",
+            },
         }
     }
 }
@@ -64,6 +71,19 @@ mod tests {
         assert!(!TalkConfig::from_app_config(&json!({"modules": {"enabled": false}})).enabled);
         assert!(!TalkConfig::from_app_config(&json!({"talk": {"enabled": false}})).enabled);
         assert!(TalkConfig::from_app_config(&json!({"modules": {"nano": {"enabled": false}}})).enabled);
+    }
+
+    /// QRT-388: Flow stays on the standard model unless the user picked ultra; an unknown value is the default.
+    #[test]
+    fn the_speech_model_is_standard_unless_ultra_was_picked() {
+        let m = |v: serde_json::Value| {
+            TalkConfig::from_app_config(&json!({"talk": {"speechModel": v}})).speech_model
+        };
+        assert_eq!(TalkConfig::from_app_config(&json!({})).speech_model, "standard");
+        assert_eq!(m(json!("ultra")), "ultra");
+        assert_eq!(m(json!("standard")), "standard");
+        assert_eq!(m(json!("bogus")), "standard");
+        assert_eq!(m(json!(true)), "standard");
     }
 
     #[test]

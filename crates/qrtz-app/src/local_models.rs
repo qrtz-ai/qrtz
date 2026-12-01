@@ -633,6 +633,18 @@ impl LocalModels {
         }
         Ok(())
     }
+
+    /// QRT-388: unlink this manifest's `<sha>.part` and `<sha>.done` under `<data>/store/.tmp`, by exact name.
+    /// `delete` + prune leave them otherwise (`tmp_keep_fn` lists every Ultra file sha unconditionally).
+    pub fn unlink_tmp_parts(&self) -> std::io::Result<()> {
+        let shas: Vec<&str> = self
+            .manifest
+            .sets
+            .iter()
+            .flat_map(|s| s.files.iter().map(|f| f.sha256.as_str()))
+            .collect();
+        self.installer().store().unlink_tmp_parts(&shas)
+    }
 }
 
 /// Drop workspace requests `names` (no network: a remove plan fetches nothing) and prune what nothing needs now.
@@ -653,6 +665,8 @@ pub fn tmp_keep_fn(data: &Path, extra: Option<(Manifest, PathBuf)>) -> qrtz_modu
         let mut manifests = vec![
             Manifest::pinned(),
             crate::ctrl_model::CtrlManifest::pinned().manifest,
+            // QRT-388: Flow's opt-in Parakeet Ultra.
+            crate::echo_ultra_model::manifest(),
         ];
         // ADR 0212: no package name here. Every extension that declares reading models in its own process
         // downloads them under `<data>/models/<extension>/` (its own marker); the shared sets use `<data>/models/`.
@@ -900,6 +914,9 @@ mod tests {
             assert_eq!(pinned_users(m), ["nano"], "{m}");
         }
         assert_eq!(pinned_users("model.laya"), ["ctrl"]);
+        // QRT-388: the opt-in Ultra is in no module's qrtz.json (grant logic names no module), so it is never an
+        // orphaned app request: it stays until the user deletes it from flow's settings.
+        assert!(pinned_users(crate::echo_ultra_model::PACKAGE).is_empty());
         assert!(pinned_users("model.nobody").is_empty());
         // Every pinned set is some module's.
         for s in Manifest::pinned().sets {

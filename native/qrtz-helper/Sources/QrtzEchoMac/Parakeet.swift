@@ -12,38 +12,89 @@ import QrtzShared
 /// Engine), a batch decoder driven in segments by `SegmentedTranscriber` (pauses / 15 s cap; no partials). Loads only
 /// from the verified local set (`LocalModels.echoAsr`), never downloads; resident for the helper's life (ADR 0087).
 /// Decodes are serialised by the segmenter (one at a time), and the decoder state is fresh per segment.
+///
+/// QRT-388: Flow's opt-in Parakeet Ultra. When the host's pick (`choice`, from `dictation.configure{asrModel}`) is
+/// `ultra` and its verified set (`LocalModels.echoAsrUltra`) is on disk, `prepare` swaps the resident model for Ultra
+/// (FluidAudio 0.17.7 `AsrModels.loadLocal(version: .ultra)`: v3's contract, one encoder build, macOS 14+); picked
+/// back to `standard`, or Ultra deleted, it swaps back to v2. An Ultra that is missing or fails to load leaves v2 in
+/// place (logged), and a failed Ultra is tried again only after a new pick.
 public final class ParakeetBatch: BatchRecognizer, @unchecked Sendable {
-    public let name = "parakeet-tdt-v2"
-    public init() {}
+    /// The `asr=` id: the model resident (or loading) now.
+    public var name: String { Self.name(lock.withLock { loadingFor }) }
+    static func name(_ m: DictationAsrModel) -> String { m == .ultra ? "parakeet-ultra" : "parakeet-tdt-v2" }
+    private let choice: EchoAsrChoice?
+    public init(choice: EchoAsrChoice? = nil) { self.choice = choice }
     private let load = SharedLoad<AsrManager>()
+    private let lock = NSLock()
+    /// Which model `load` holds or is loading.
+    private var loadingFor: DictationAsrModel = .standard
+    /// The pick generation whose Ultra failed to load (not tried again until the pick changes).
+    private var ultraFailedAt: Int?
     public private(set) var lastLoad: (ms: Int, expectCached: Bool, why: String)?
 
-    public func prepare() async throws {
-        _ = try await load.get { [weak self] in
-            let dir = try LocalModels.dir(LocalModels.echoAsr)
-            let stamp = CompiledModelStamp(set: LocalModels.echoAsr, dir: dir)
-            let expect = stamp.expectCached()
-            let t0 = Date()
-            let models = try AsrModels.loadLocal(from: dir, version: .v2)
-            let m = AsrManager(config: .default, models: models)
-            let ms = Int(Date().timeIntervalSince(t0) * 1000)
-            stamp.record(loadMs: ms)
-            self?.lastLoad = (ms, expect.cached, expect.why)
-            logErr("parakeet: loaded in \(ms) ms (\(expect.cached ? "specialization cached" : "specializing: " + expect.why))")
-            // QRT-270: one decode of silence before `prepare` returns (so before echo reports ready): Core ML's first
-            // predict on the Neural Engine is slow, and it was landing on the user's first dictation. A failure here
-            // is only logged; the model is loaded and a real decode still works.
-            let tw = Date()
-            var warm = TdtDecoderState.make(decoderLayers: await m.decoderLayerCount)
-            do {
-                _ = try await m.transcribe([Float](repeating: 0, count: ASRConstants.minimumRequiredSamples(forSampleRate: 16_000)),
-                                           decoderState: &warm)
-                logErr("parakeet: warm-up decode \(Int(Date().timeIntervalSince(tw) * 1000)) ms")
-            } catch {
-                logErr("parakeet: warm-up decode failed: \(error)")
-            }
-            return m
+    /// The model to run now: Ultra only when picked, its marked set is there, and it hasn't failed for this pick.
+    func target() -> DictationAsrModel {
+        guard let c = choice, c.wanted == .ultra else { return .standard }
+        if lock.withLock({ ultraFailedAt == c.generation }) { return .standard }
+        guard (try? LocalModels.dir(LocalModels.echoAsrUltra)) != nil else {
+            logErr("parakeet: ultra picked but not downloaded; staying on v2")
+            return .standard
         }
+        return .ultra
+    }
+
+    public func prepare() async throws {
+        let want = target()
+        // A different model is resident (or loading): drop it, then load the one wanted. A decode in flight keeps
+        // the manager it holds; the engine never prepares while its own dictation decodes.
+        let stale: AsrManager?? = lock.withLock {
+            guard loadingFor != want else { return nil }
+            loadingFor = want
+            return .some(load.clear())
+        }
+        if case .some(let old) = stale {
+            logErr("parakeet: switching to \(Self.name(want))")
+            await old?.cleanup()
+        }
+        let gen = choice?.generation
+        do {
+            _ = try await load.get { [weak self] in try await Self.make(want, self) }
+        } catch where want == .ultra {
+            // Ultra on disk but not loadable: stay on v2 for this pick.
+            logErr("parakeet: ultra failed to load (\(error)); staying on v2")
+            lock.withLock {
+                ultraFailedAt = gen
+                if loadingFor == .ultra { loadingFor = .standard; load.clear() }
+            }
+            _ = try await load.get { [weak self] in try await Self.make(.standard, self) }
+        }
+    }
+
+    private static func make(_ model: DictationAsrModel, _ owner: ParakeetBatch?) async throws -> AsrManager {
+        let set = model == .ultra ? LocalModels.echoAsrUltra : LocalModels.echoAsr
+        let dir = try LocalModels.dir(set)
+        let stamp = CompiledModelStamp(set: set, dir: dir)
+        let expect = stamp.expectCached()
+        let t0 = Date()
+        let models = try AsrModels.loadLocal(from: dir, version: model == .ultra ? .ultra : .v2)
+        let m = AsrManager(config: .default, models: models)
+        let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        stamp.record(loadMs: ms)
+        owner?.lastLoad = (ms, expect.cached, expect.why)
+        logErr("parakeet: \(name(model)) loaded in \(ms) ms (\(expect.cached ? "specialization cached" : "specializing: " + expect.why))")
+        // QRT-270: one decode of silence before `prepare` returns (so before echo reports ready): Core ML's first
+        // predict on the Neural Engine is slow, and it was landing on the user's first dictation. A failure here
+        // is only logged; the model is loaded and a real decode still works.
+        let tw = Date()
+        var warm = TdtDecoderState.make(decoderLayers: await m.decoderLayerCount)
+        do {
+            _ = try await m.transcribe([Float](repeating: 0, count: ASRConstants.minimumRequiredSamples(forSampleRate: 16_000)),
+                                       decoderState: &warm)
+            logErr("parakeet: warm-up decode \(Int(Date().timeIntervalSince(tw) * 1000)) ms")
+        } catch {
+            logErr("parakeet: warm-up decode failed: \(error)")
+        }
+        return m
     }
 
     public func decode(_ samples: [Float]) async throws -> BatchResult {
@@ -68,7 +119,7 @@ public final class ParakeetBatch: BatchRecognizer, @unchecked Sendable {
     }
 
     public func unload() async {
-        let m = load.clear()
+        let m = lock.withLock { load.clear() }
         await m?.cleanup()
     }
 }

@@ -108,6 +108,8 @@ export const ConfigSchema = z.object({
       saveHistory: z.boolean().default(true),
       /** ADR 0221, temporary for tuning: the pill's springs, fades and corners (echo's dev opts). */
       pillMotion: PillMotionSchema,
+      /** QRT-388: the speech model: Parakeet v2 (`standard`) or the opt-in Parakeet Ultra (downloaded on pick). */
+      speechModel: z.enum(['standard', 'ultra']).default('standard'),
     })
     .prefault({}),
   /** qrtz speech (ADR 0046). Model-agnostic: the engine and its models live inside the speech module. */

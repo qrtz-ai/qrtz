@@ -729,6 +729,17 @@ pub fn build_app(b: AppBuild) -> std::io::Result<BuiltApp> {
         calendar.spawn();
     }
     service.set_ctrl_model(ctrl_slot);
+    // QRT-388: Flow's opt-in Parakeet Ultra (macOS: the helper loads it from `<data>/models/parakeet-ultra`). A
+    // finished download re-sends `dictation.configure`, so a chosen Ultra loads without a restart.
+    if model_views {
+        let ultra = Arc::new(crate::echo_ultra_model::UltraModelSlot::new(
+            dirs.data.join("models"),
+            b.knobs.local_models_base.clone(),
+        ));
+        let talk = service.talk.clone();
+        ultra.on_installed(Arc::new(move || talk.config_changed()));
+        service.set_ultra_model(ultra);
+    }
     service.set_speech_tap(helper_line_tap(attach.clone(), note_speech.clone(), warm));
     Ok(BuiltApp {
         service,

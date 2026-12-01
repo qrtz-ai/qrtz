@@ -244,3 +244,68 @@ fn a_symlink_inside_tmp_is_left_alone() {
     assert_eq!(i.prune().unwrap().blobs, 0);
     assert_eq!(std::fs::read(&victim).unwrap(), b"keep me");
 }
+
+/// QRT-388: `Store::unlink_tmp_parts` removes only the named sha's `.part` / `.done`, leaves other leftovers,
+/// and never follows a symlink (inside `.tmp`, or `store/` / `.tmp` itself).
+#[cfg(unix)]
+#[test]
+fn unlink_tmp_parts_removes_only_the_named_regular_files() {
+    use qrtz_modules::store::Store;
+    let (d, tmp) = setup();
+    part(&tmp, &sha('a'));
+    part(&tmp, &sha('b'));
+    let victim = d.path().join("victim");
+    std::fs::write(&victim, b"keep me").unwrap();
+    std::os::unix::fs::symlink(&victim, tmp.join(format!("{}.part", sha('c')))).unwrap();
+
+    Store::new(d.path().join("store"))
+        .unlink_tmp_parts(&[&sha('a'), &sha('c'), "not-a-sha", "../evil"])
+        .unwrap();
+
+    assert!(!tmp.join(format!("{}.part", sha('a'))).exists());
+    assert!(!tmp.join(format!("{}.done", sha('a'))).exists());
+    assert!(tmp.join(format!("{}.part", sha('b'))).exists(), "other shas stay");
+    assert!(tmp.join(format!("{}.done", sha('b'))).exists());
+    assert!(tmp
+        .join(format!("{}.part", sha('c')))
+        .symlink_metadata()
+        .unwrap()
+        .file_type()
+        .is_symlink());
+    assert_eq!(std::fs::read(&victim).unwrap(), b"keep me");
+
+    // A second call (already gone, or never there) is fine.
+    Store::new(d.path().join("store"))
+        .unlink_tmp_parts(&[&sha('a'), &sha('d')])
+        .unwrap();
+
+    // A symlinked `.tmp` is refused: the files behind the link stay.
+    let e = tempfile::tempdir().unwrap();
+    let elsewhere = e.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    part(&elsewhere, &sha('e'));
+    std::fs::create_dir_all(e.path().join("store")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, e.path().join("store/.tmp")).unwrap();
+    Store::new(e.path().join("store"))
+        .unlink_tmp_parts(&[&sha('e')])
+        .unwrap();
+    assert!(elsewhere.join(format!("{}.part", sha('e'))).exists());
+    assert!(elsewhere.join(format!("{}.done", sha('e'))).exists());
+}
+
+/// QRT-388: a symlinked `store/` is refused even when `.tmp` under it is a real directory.
+#[cfg(unix)]
+#[test]
+fn unlink_tmp_parts_refuses_a_symlinked_store() {
+    use qrtz_modules::store::Store;
+    let d = tempfile::tempdir().unwrap();
+    let real = d.path().join("real-store");
+    std::fs::create_dir_all(real.join(".tmp")).unwrap();
+    part(&real.join(".tmp"), &sha('f'));
+    std::os::unix::fs::symlink(&real, d.path().join("store")).unwrap();
+    Store::new(d.path().join("store"))
+        .unlink_tmp_parts(&[&sha('f')])
+        .unwrap();
+    assert!(real.join(".tmp").join(format!("{}.part", sha('f'))).exists());
+    assert!(real.join(".tmp").join(format!("{}.done", sha('f'))).exists());
+}

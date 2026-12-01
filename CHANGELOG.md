@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.10 (2026-12-01)
+
+- Feature: flow can use Parakeet Ultra, a larger speech model, if you opt in (flow settings › speech model). Parakeet v2 stays the default; it made the fewest mistakes in our tests, while Ultra was faster but made a few more. Ultra (632 MB) downloads only when you pick it, with progress shown, and flow keeps using v2 until it's ready. Switch back to v2 any time, and delete Ultra's download from the same place.
+
 ## 0.4.9 (2026-11-28)
 
 - Feature: setting up qrtz is one icon-first screen with two steps. Each step is a large icon, a short label and one button (a check when it's done). flow: one press starts the speech model downloading in the background (a ring around the icon) and asks for the microphone, then accessibility; each step moves on by itself the moment macOS says yes, no relaunch. Then try it: hold fn and say something in the box. snap: press ⌥⌘ left and watch the setup window snap. The consent note and why-text live on the info mark and the card's tooltip. Finish later any time from qrtz settings › permissions.

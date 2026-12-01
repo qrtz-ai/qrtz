@@ -17,6 +17,8 @@ pub mod dash_port;
 pub mod dev_local;
 pub mod diagnostics;
 pub mod dirs;
+#[cfg(feature = "runtime")]
+pub mod echo_ultra_model;
 pub mod echo_updates;
 pub mod installed;
 #[cfg(feature = "runtime")]

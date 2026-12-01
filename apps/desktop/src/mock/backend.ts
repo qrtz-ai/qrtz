@@ -479,6 +479,15 @@ export function createMockBridge(
     });
   }
 
+  let ultraInstalled = false;
+  const ultraModel = () => ({
+    state: ultraInstalled ? ('installed' as const) : ('not_installed' as const),
+    sizeBytes: 632_162_964,
+    done: 0,
+    total: 0,
+    error: null,
+  });
+
   const handlers: Partial<Handlers> = {
     'app:licenses': () => ({ text: notices }),
     'app:get-info': () => ({
@@ -906,6 +915,22 @@ export function createMockBridge(
       },
     ],
     'talk:dictionary': () => [],
+    // QRT-388: the opt-in Parakeet Ultra; the browser mock "downloads" it at once.
+    'talk:ultra-model': () => ultraModel(),
+    'talk:ultra-model-use': ({ ultra }) => {
+      if (ultra) ultraInstalled = true;
+      config = applyConfigPatch(config, {
+        talk: { speechModel: ultra ? 'ultra' : 'standard' },
+      });
+      emit('config:changed', config);
+      return ultraModel();
+    },
+    'talk:ultra-model-delete': () => {
+      ultraInstalled = false;
+      config = applyConfigPatch(config, { talk: { speechModel: 'standard' } });
+      emit('config:changed', config);
+      return ultraModel();
+    },
     // ADR 0146 parity: like the real IPC gate, every ctrl:* call is refused while ctrl (or every module) is off.
     ...gateCtrl(ctrlHandlers(), () => isModuleOn(config, 'ctrl')),
     // ADR 0228: the browser mock's dashboard: one demo agent with a few widgets; deletes and reviews apply.

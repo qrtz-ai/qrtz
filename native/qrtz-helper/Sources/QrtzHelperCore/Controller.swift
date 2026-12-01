@@ -45,6 +45,8 @@ public struct HelperDeps: Sendable {
     /// meeting). A recording's own system channel is used instead while one runs.
     public var dictationTap: SystemAudioTap? = nil
     public var dictationTranscribers: [StreamingTranscriber]
+    /// QRT-388: echo's speech model pick, shared with its recogniser (`EchoDeps.asrChoice`).
+    public var asrChoice: EchoAsrChoice? = nil
     public var insertion: InsertionBackend?
     public var hotkeys: HotkeyMonitor?
     /// H6: the shared mic tap. When set, dictation and meeting capture read the mic through views of it, and a
@@ -82,6 +84,7 @@ public struct HelperDeps: Sendable {
         modelWarmup = nano.modelWarmup; modelLoads = nano.modelLoads; summarizer = nano.summarizer
         preloadDictationAsr = echo.preloadDictationAsr; pill = echo.pill; pillTiming = echo.pillTiming
         dictationTail = echo.dictationTail; dictationTap = echo.dictationTap
+        asrChoice = echo.asrChoice
     }
 
     /// The app's host part (hello, permissions, the arbiter, the speech attach).
@@ -91,9 +94,11 @@ public struct HelperDeps: Sendable {
     }
 
     public var echoDeps: EchoDeps {
-        EchoDeps(dictationMic: dictationMic, dictationTranscribers: dictationTranscribers, insertion: insertion, hotkeys: hotkeys,
-                 dictationTap: dictationTap, dictationTail: dictationTail, pill: pill, pillTiming: pillTiming,
-                 preloadDictationAsr: preloadDictationAsr, modelLoads: modelLoads)
+        var d = EchoDeps(dictationMic: dictationMic, dictationTranscribers: dictationTranscribers, insertion: insertion, hotkeys: hotkeys,
+                         dictationTap: dictationTap, dictationTail: dictationTail, pill: pill, pillTiming: pillTiming,
+                         preloadDictationAsr: preloadDictationAsr, modelLoads: modelLoads)
+        d.asrChoice = asrChoice
+        return d
     }
 
     public var nanoDeps: NanoDeps {

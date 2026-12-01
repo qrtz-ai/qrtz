@@ -107,6 +107,23 @@ export const DictionaryEntry = z.object({
 });
 export type DictionaryEntry = z.infer<typeof DictionaryEntry>;
 
+/** QRT-388: Flow's speech model (`talk.speechModel`): Parakeet v2 (`standard`) or the opt-in Parakeet Ultra. */
+export const SpeechModelChoice = z.enum(['standard', 'ultra']);
+export type SpeechModelChoice = z.infer<typeof SpeechModelChoice>;
+
+/** QRT-388: the opt-in Parakeet Ultra on disk (`talk:ultra-model`). Codes, never content. */
+export const UltraModelState = z.object({
+  state: z.enum(['not_installed', 'downloading', 'installed', 'failed']),
+  /** The download's size (every pinned file). */
+  sizeBytes: z.number().int().nonnegative(),
+  /** The download in flight: bytes done of `total` (both 0 when none is). */
+  done: z.number().int().nonnegative(),
+  total: z.number().int().nonnegative(),
+  /** Why the last download failed (`checksum`, `network`, `busy`, `download.failed`). */
+  error: z.string().max(64).nullable(),
+});
+export type UltraModelState = z.infer<typeof UltraModelState>;
+
 export const idleTalkView = (): TalkView => ({
   phase: 'idle',
   text: '',

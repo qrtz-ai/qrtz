@@ -723,6 +723,8 @@ impl TalkService {
             "pill": cfg.show_pill,
             "autoInsert": cfg.auto_insert,
             "echoGate": cfg.echo_gate,
+            // QRT-388: which speech model the helper dictates with (it stays on standard while ultra isn't downloaded).
+            "asrModel": cfg.speech_model,
         });
         if let Some(m) = &cfg.pill_motion {
             msg["pillMotion"] = m.clone();
