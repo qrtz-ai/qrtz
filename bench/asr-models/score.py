@@ -7,7 +7,8 @@ import glob, json, os, random, re, statistics, sys
 import jiwer
 from whisper_normalizer.english import EnglishTextNormalizer
 _norm = EnglishTextNormalizer()
-norm = lambda t: _norm(re.sub(r"(\d):(\d\d)", r"\1\2", t))  # 3:30 and "three thirty" both 330
+# Clock times: "three thirty", 3:30, 3.30 and "3 30" are all 330 (the normalizer spells them differently).
+norm = lambda t: re.sub(r"\b(\d{1,2})[.: ](\d\d)\b", r"\1\2", _norm(re.sub(r"\b(\d{1,2})[.:](\d\d)\b", r"\1\2", t)))
 d = sys.argv[1]; base = sys.argv[sys.argv.index("--base") + 1] if "--base" in sys.argv else "parakeet-v2"
 models = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "models.json")))
 
@@ -28,7 +29,8 @@ def boot(a, b, ids, n=2000):
     ds.sort(); return ds[int(.025 * n)], ds[int(.975 * n)]
 def pct(xs, p): xs = sorted(xs); return xs[min(len(xs) - 1, int(p * len(xs)))] if xs else float("nan")
 
-res = {os.path.basename(p)[:-5]: json.load(open(p)) for p in glob.glob(os.path.join(d, "*.json"))}
+res = {os.path.basename(p)[:-5]: json.load(open(p)) for p in glob.glob(os.path.join(d, "*.json"))
+       if not p.endswith((".files.json", "summary.json"))}
 sets = [("flow", ["flow"]), ("flow+x", ["flow", "flow-x"]), ("ls-clean", ["test-clean"]), ("ls-other", ["test-other"]), ("ls-all", ["test-clean", "test-other"])]
 C = {k: {s: counts([r for r in v["rows"] if r["set"] in ss]) for s, ss in sets} for k, v in res.items()}
 hdr = ["model", "WER flow (21)", "WER flow+voices", "WER LS clean", "WER LS other", "WER LS 300", "dWER flow+voices vs base [95% CI]", "dWER LS vs base [95% CI]",
