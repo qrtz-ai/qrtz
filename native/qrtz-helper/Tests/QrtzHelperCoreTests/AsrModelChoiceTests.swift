@@ -51,7 +51,7 @@ final class AsrModelChoiceTests: XCTestCase {
                               features: [], dictationMic: FakeMic(), dictationTranscribers: [asr], insertion: FakeInsertion())
         deps.asrChoice = choice
         let c = HelperController(deps: deps, send: { m in out.mutate { $0.append(m) } }, now: { 0 })
-        XCTAssertTrue(c.echoDeps.asrChoice === choice, "the monolith hands the pick to echo")
+        XCTAssertTrue(deps.echoDeps.asrChoice === choice, "the monolith hands the pick to echo")
         await c.start()
         await (await c.startupPreload)?.value
         let atStart = asr.lock.withLock { asr.prepares }
