@@ -12,7 +12,12 @@ import { MeetingSummary } from '../note/summary';
 import { LiveTranscript, PipelineView, StepId } from '../note/lifecycle';
 import { MeetingNote } from '../note/notes';
 import { SummaryTemplateId } from '../note/templates';
-import { DictionaryEntry, TalkEntry, TalkView } from '../talk/contract';
+import {
+  DictionaryEntry,
+  TalkEntry,
+  TalkView,
+  UltraModelState,
+} from '../talk/contract';
 import { SpeechSetupStatus } from '../speech/setup';
 import {
   ModuleEnabled,
@@ -523,6 +528,31 @@ export const ipcContract = {
     capability: 'talk.write',
     request: z.object({ entries: z.array(DictionaryEntry).max(500) }),
     response: z.array(DictionaryEntry),
+  }),
+  /** QRT-388: the opt-in Parakeet Ultra: installed, downloading (with progress), failed, or not there. */
+  'talk:ultra-model': defineChannel({
+    version: 1,
+    capability: 'talk.read',
+    request: z.void(),
+    response: UltraModelState,
+  }),
+  /**
+   * QRT-388: pick Flow's speech model. `ultra: true` sets `talk.speechModel = ultra` and starts Ultra's verified
+   * download if it isn't there (Flow keeps dictating with Parakeet v2 until it is); `false` goes back to v2 and
+   * keeps the download.
+   */
+  'talk:ultra-model-use': defineChannel({
+    version: 1,
+    capability: 'speech.manage',
+    request: z.object({ ultra: z.boolean() }),
+    response: UltraModelState,
+  }),
+  /** QRT-388: delete the Ultra download (stops one in flight) and go back to Parakeet v2. */
+  'talk:ultra-model-delete': defineChannel({
+    version: 1,
+    capability: 'speech.manage',
+    request: z.void(),
+    response: UltraModelState,
   }),
   // --- the package manager (ADR 0157): the marketplace and the module manager (ADR 0161) ---
   /** Installed packages and the stored index; local only. */

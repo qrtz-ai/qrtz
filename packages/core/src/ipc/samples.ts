@@ -730,6 +730,36 @@ export const ipcSamples: { [C in IpcChannel]: ChannelSample<C> } = {
   'talk:clear-history': { request: undefined, response: { ok: true } },
   'talk:copy': { request: { id: 't1' }, response: { ok: true } },
   'talk:dictionary': { request: undefined, response: [] },
+  'talk:ultra-model': {
+    request: undefined,
+    response: {
+      state: 'not_installed',
+      sizeBytes: 632_162_964,
+      done: 0,
+      total: 0,
+      error: null,
+    },
+  },
+  'talk:ultra-model-use': {
+    request: { ultra: true },
+    response: {
+      state: 'downloading',
+      sizeBytes: 632_162_964,
+      done: 210_000_000,
+      total: 632_162_964,
+      error: null,
+    },
+  },
+  'talk:ultra-model-delete': {
+    request: undefined,
+    response: {
+      state: 'not_installed',
+      sizeBytes: 632_162_964,
+      done: 0,
+      total: 0,
+      error: null,
+    },
+  },
   'talk:set-dictionary': {
     request: { entries: [{ term: 'qrtz', aliases: ['quartz'] }] },
     response: [{ term: 'qrtz', aliases: ['quartz'] }],

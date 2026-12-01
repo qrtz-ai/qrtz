@@ -505,6 +505,9 @@ export const HostToHelper = z.discriminatedUnion('type', [
     echoGate: z.boolean().optional(),
     /** ADR 0221, temporary for tuning: `talk.pillMotion` (absent = the helper's snappy defaults). */
     pillMotion: z.record(z.string(), z.number()).optional(),
+    /** QRT-388: `talk.speechModel`: Parakeet v2 (`standard`) or the opt-in Parakeet Ultra (used once it is on
+     * disk). Absent = standard. */
+    asrModel: z.enum(['standard', 'ultra']).optional(),
   }),
   /** ADR 0092: a failure or notice only the host knows (an older dictation's failed insert, the clipboard
    * fallback: info "copied to clipboard"), shown on the helper's native pill. Lowercase text. */

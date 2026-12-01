@@ -1519,6 +1519,13 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "asrModel": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "ultra"
+            ]
           }
         },
         "required": [
