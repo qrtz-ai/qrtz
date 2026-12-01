@@ -63,7 +63,7 @@ describe("flow's speech model (QRT-388)", () => {
     await m.settle();
     const pick = m.q<HTMLSelectElement>('talk-speech-model')!;
     expect(pick.value).toBe('standard');
-    expect(pick.textContent).toContain('parakeet ultra (opt-in, 632 mb)');
+    expect(pick.textContent).toContain('parakeet ultra · 632 mb');
     expect(m.q('talk-speech-model-note')?.textContent).toContain(
       'downloads (632 mb) only if you pick it',
     );

@@ -117,8 +117,8 @@ export function SpeechModelSettings({
           onChange={(e) => void pick(e.target.value as SpeechModelChoice)}
           data-testid="talk-speech-model"
         >
-          <option value="standard">parakeet v2 (standard)</option>
-          <option value="ultra">parakeet ultra (opt-in, {size})</option>
+          <option value="standard">parakeet v2</option>
+          <option value="ultra">parakeet ultra · {size}</option>
         </Select>
       </SettingRow>
       {downloading ? (
