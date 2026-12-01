@@ -20,6 +20,9 @@ public struct EchoDeps: Sendable {
     public var preloadDictationAsr: Bool
     /// N137: the per-kind load gate the startup preload goes through.
     public var modelLoads: ModelLoads
+    /// QRT-388: the speech model the host picked, shared with the recogniser that reads it (nil: there is one
+    /// model only, as in tests and the bench).
+    public var asrChoice: EchoAsrChoice?
     public init(dictationMic: MicSource? = nil, dictationTranscribers: [StreamingTranscriber] = [], insertion: InsertionBackend? = nil,
                 hotkeys: HotkeyMonitor? = nil, dictationTap: SystemAudioTap? = nil, dictationTail: DictationTail = DictationTail(),
                 pill: PillView? = nil, pillTiming: PillDriver.Timing = PillDriver.Timing(), preloadDictationAsr: Bool = true,
@@ -43,6 +46,8 @@ public actor EchoController: ModulePart {
     /// N174: answers `models.warm` itself (qrtz-echo; in the monolith nano's warm prewarms echo afterwards).
     private let ownsWarm: Bool
     private var shuttingDown = false
+    /// QRT-388: `dictation.configure{asrModel}` lands here; the recogniser reads it.
+    private let asrChoice: EchoAsrChoice?
     /// `dictation.configure{warmMic}` as the host set it (the arm holds `warm` on top of it).
     private var configuredWarm = false
     /// A press opened the mic and no dictation.start has taken it yet.
@@ -73,6 +78,7 @@ public actor EchoController: ModulePart {
                                          managedMic: true, speech: speech, tail: deps.dictationTail, echo: gate,
                                          micPermission: { permissions.status()[.microphone] }, loads: deps.modelLoads)
         self.link = link; self.preloadAsr = deps.preloadDictationAsr; self.ownsWarm = ownsWarm
+        self.asrChoice = deps.asrChoice
     }
 
     /// ADR 0087: the startup load of echo's recogniser (tests await it).
@@ -95,11 +101,14 @@ public actor EchoController: ModulePart {
 
     public func handle(_ m: HostMessage) async {
         switch m {
-        case .dictationConfigure(let warm, let pre, let stream, let key, let consume, let showPill, let autoInsert, let echoGate, let motion):
+        case .dictationConfigure(let warm, let pre, let stream, let key, let consume, let showPill, let autoInsert, let echoGate, let motion, let asrModel):
             pill?.enabled = showPill ?? true
             pill?.motion = motion ?? NotchMotion()
             pill?.autoInsert = autoInsert ?? true
             await configure(warmMic: warm, preRollMs: pre, streamAudio: stream, pushKey: key, consumeFn: consume, echoGate: echoGate)
+            // QRT-388: a new pick swaps echo's resident model now (in the background, between dictations), so the
+            // next press doesn't pay the load; one already listening keeps the model it started with.
+            if let c = asrChoice, c.set(asrModel ?? .standard) { await dictation.asrModelChanged(preload: preloadAsr) }
             await link.watchPermissions()
         case .dictationStart(let id):
             guard await link.admit(.cmd("dictation.start"), id: id) else { return }

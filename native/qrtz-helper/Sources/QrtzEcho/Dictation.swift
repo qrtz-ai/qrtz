@@ -304,6 +304,15 @@ public actor DictationEngine {
     /// N153: `talk.echoGate`. Takes effect at the next dictation's start (a running one keeps its gate).
     public func setEchoGate(_ on: Bool) { echo?.enabled = on }
 
+    /// QRT-388: the host picked another speech model. Until the recogniser has loaded it, a press waits for the
+    /// load like the first one does (QRT-270), so no audio is decoded on, or lost to, a model being swapped. Between
+    /// dictations the swap starts at once (`preload`, in the "asr" gate); during one it waits for the next start.
+    public func asrModelChanged(preload: Bool) {
+        asrReady = false
+        send(.log(level: .info, msg: "echo asr: speech model changed; reloading"))
+        if preload, session == nil { self.preload(gated: true) }
+    }
+
     public var isActive: Bool { session != nil }
     public var activeId: String? { session?.id }
     public var isMicRunning: Bool { micRunning }
