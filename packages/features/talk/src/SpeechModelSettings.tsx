@@ -104,6 +104,9 @@ export function SpeechModelSettings({
   const size = formatBytes(model?.sizeBytes ?? 0);
   const downloading = model?.state === 'downloading';
   const failed = choice === 'ultra' && model?.state === 'failed';
+  // QRT-391: ultra is picked but not on disk (e.g. qrtz quit mid-download). Re-picking the same option fires no
+  // change, so the row offers the download itself.
+  const missing = choice === 'ultra' && model?.state === 'not_installed';
   return (
     <SettingsSection title="speech model" data-testid="talk-settings-model">
       <SettingRow
@@ -143,6 +146,20 @@ export function SpeechModelSettings({
             </Button>
           }
         />
+      ) : null}
+      {missing ? (
+        <SettingRow
+          as="div"
+          description={`download parakeet ultra (${size}) to switch flow to it.`}
+        >
+          <Button
+            size="sm"
+            onClick={() => void pick('ultra')}
+            data-testid="talk-ultra-download"
+          >
+            download parakeet ultra
+          </Button>
+        </SettingRow>
       ) : null}
       {error ? (
         <Callout tone="danger" title={error} data-testid="talk-ultra-error" />

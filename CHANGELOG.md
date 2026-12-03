@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: if flow is set to Parakeet Ultra but its download never finished (for example qrtz quit mid-download), flow settings › speech model shows a download parakeet ultra button to start it again.
+
 ## 0.4.10 (2026-12-01)
 
 - Feature: flow can use Parakeet Ultra, a larger speech model, if you opt in (flow settings › speech model). Parakeet v2 stays the default; it made the fewest mistakes in our tests, while Ultra was faster but made a few more. Ultra (632 MB) downloads only when you pick it, with progress shown, and flow keeps using v2 until it's ready. Switch back to v2 any time, and delete Ultra's download from the same place.
