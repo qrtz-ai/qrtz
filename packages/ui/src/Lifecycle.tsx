@@ -5,8 +5,6 @@ import { Button } from './Button';
 import { Callout } from './Callout';
 import { isReadable } from './UserError';
 import { Text, type TextTone } from './Text';
-import { Badge } from './Badge';
-import { Icon } from './Icon';
 
 /**
  * Recording-lifecycle presentation (docs/recording-lifecycle.md). Pure views: all state comes from props,
