@@ -159,6 +159,38 @@ describe("flow's speech model (QRT-388)", () => {
     m.root.unmount();
   });
 
+  it('ultra picked but not downloaded (quit mid-download) offers the download again (QRT-391)', async () => {
+    const m = mount('ultra', (channel) =>
+      channel === 'talk:ultra-model-use'
+        ? state({ state: 'downloading', done: 0, total: SIZE })
+        : state({}),
+    );
+    await m.render();
+    await m.settle();
+    expect(m.q<HTMLSelectElement>('talk-speech-model')!.value).toBe('ultra');
+    expect(m.q('talk-ultra-download')?.textContent).toBe(
+      'download parakeet ultra',
+    );
+    await act(async () => m.q('talk-ultra-download')!.click());
+    await m.settle();
+    expect(
+      m.calls.find((c) => c.channel === 'talk:ultra-model-use')?.req,
+    ).toEqual({
+      ultra: true,
+    });
+    expect(m.q('talk-ultra-download')).toBeNull();
+    expect(m.q('talk-ultra-progress')).not.toBeNull();
+    m.root.unmount();
+  });
+
+  it('parakeet v2 picked never shows the ultra download button', async () => {
+    const m = mount('standard', () => state({}));
+    await m.render();
+    await m.settle();
+    expect(m.q('talk-ultra-download')).toBeNull();
+    m.root.unmount();
+  });
+
   it('the note covers every state', () => {
     expect(speechModelNote('ultra', null)).toBe('');
     expect(speechModelNote('ultra', state({}))).toContain(
