@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.11 (2026-12-03)
+
 - Fix: if flow is set to Parakeet Ultra but its download never finished (for example qrtz quit mid-download), flow settings › speech model shows a download parakeet ultra button to start it again.
 
 ## 0.4.10 (2026-12-01)
