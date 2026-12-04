@@ -192,6 +192,37 @@ describe('per-code strikes (QRT-284)', () => {
     expect((await enroll(live, 'live code bot')).status).toBe(201);
   });
 
+  it('parallel wrong secrets never push strikes past the cap, and the right secret stays dead (QRT-296)', async () => {
+    const { owner } = await setup();
+    const code = await issue(owner);
+    const id = code.split('.')[0]!;
+    // Twice the cap, all at once, each from its own source so the per-ip limiter never answers first.
+    const answers = await Promise.all(
+      Array.from({ length: C.ENROLL_CODE_STRIKES * 2 }, () =>
+        enroll(wrongSecret(code)),
+      ),
+    );
+    for (const r of answers) expect(r.status).toBe(401);
+    const strikes = await runInDurableObject(
+      env.ENROLL.getByName('enroll'),
+      (_i: EnrollDirectory, s) =>
+        s.storage.sql
+          .exec<{ strikes: number }>(
+            'SELECT strikes FROM enroll_codes WHERE code_id = ?',
+            id,
+          )
+          .toArray(),
+    );
+    expect(strikes).toEqual([{ strikes: C.ENROLL_CODE_STRIKES }]);
+    // The right secret, racing more wrong ones, is still refused once the code is dead.
+    const late = await Promise.all([
+      enroll(code, 'late bot'),
+      enroll(wrongSecret(code)),
+      enroll(code, 'late bot two'),
+    ]);
+    for (const r of late) expect(r.status).toBe(401);
+  });
+
   it('a locked ip still gets 429, before any code is looked at', async () => {
     const { owner } = await setup();
     const code = await issue(owner);
