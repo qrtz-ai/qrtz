@@ -119,14 +119,23 @@ impl UltraModelSlot {
     /// The user picked Ultra: start its download in the background on the current runtime (nothing to do when it
     /// is already installed or downloading). Answers the state right after.
     pub async fn download(&self) -> UltraModelState {
-        if self.installed() || self.downloading() {
+        if self.installed() {
             return self.state();
         }
         let Ok(rt) = tokio::runtime::Handle::try_current() else {
             return self.state();
         };
         let ctl = DownloadControl::default();
-        *self.busy.lock().unwrap_or_else(crate::poison::recover) = Some(ctl.clone());
+        // QRT-390: check and claim `busy` under one lock, so two picks at once start one download (a second one
+        // would replace the first's control and leave it un-pausable).
+        {
+            let mut busy = self.busy.lock().unwrap_or_else(crate::poison::recover);
+            if busy.is_some() {
+                drop(busy);
+                return self.state();
+            }
+            *busy = Some(ctl.clone());
+        }
         *self.error.lock().unwrap_or_else(crate::poison::recover) = None;
         *self.progress.lock().unwrap_or_else(crate::poison::recover) = Progress {
             done: 0,
