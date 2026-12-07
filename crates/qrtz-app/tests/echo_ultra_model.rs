@@ -201,6 +201,47 @@ async fn a_cancelled_ultra_download_unlinks_its_tmp_parts() {
     assert!(!data.join("models").join(DIR).exists());
 }
 
+/// QRT-390: picks that race each other start one download: one fetch per file, no `busy` failure, the install hook
+/// once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn racing_picks_start_one_ultra_download() {
+    let tmp = tempfile::tempdir().unwrap();
+    let srv = Server::start().await;
+    let m = serve(&srv, false);
+    let slot = Arc::new(UltraModelSlot::with_models(LocalModels::with_manifest(
+        tmp.path().join("models"),
+        m,
+        Some(srv.base.clone()),
+    )));
+    let hooked = Arc::new(AtomicUsize::new(0));
+    let h = hooked.clone();
+    slot.on_installed(Arc::new(move || {
+        h.fetch_add(1, Ordering::SeqCst);
+    }));
+    let go = Arc::new(tokio::sync::Barrier::new(8));
+    let picks: Vec<_> = (0..8)
+        .map(|_| {
+            let (slot, go) = (slot.clone(), go.clone());
+            tokio::spawn(async move {
+                go.wait().await;
+                slot.download().await
+            })
+        })
+        .collect();
+    for p in picks {
+        let st = p.await.unwrap();
+        assert!(matches!(st.state, "downloading" | "installed"), "{st:?}");
+    }
+    until("installed", || slot.state().state == "installed").await;
+    until("the install hook", || hooked.load(Ordering::SeqCst) == 1).await;
+    let hits = srv.faults.lock().unwrap().hits.clone();
+    assert!(!hits.is_empty());
+    for (path, n) in &hits {
+        assert_eq!(*n, 1, "{path} fetched {n} times");
+    }
+    assert_eq!(hooked.load(Ordering::SeqCst), 1);
+}
+
 // ----------------------------------------------------------------------------------------
 // GC (Bozniak, PR #7 condition 3): Ultra is never an orphaned app request; a default-set
 // sync_views / delete / prune leaves it; deleting Ultra leaves every default set alone.
