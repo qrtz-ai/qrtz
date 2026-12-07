@@ -37,6 +37,22 @@ export function speechModelNote(
   }
 }
 
+/** QRT-399: why an Ultra download failed, in words (the host sends a code: `talk:ultra-model` `error`). */
+export function ultraFailureReason(code: string | null | undefined): string {
+  switch (code) {
+    case 'network':
+      return "couldn't reach the download server. check your connection";
+    case 'checksum':
+      return "a downloaded file didn't match what we expected, so it wasn't used";
+    case 'busy':
+      return 'another model download was still running';
+    case 'paused':
+      return 'the download was stopped before it finished';
+    default:
+      return 'something went wrong';
+  }
+}
+
 /**
  * QRT-388: flow's speech model. Parakeet v2 is the default; Parakeet Ultra is opt-in. Picking it starts its verified
  * download (size and progress here) and flow switches once it is on disk; picking v2 switches back at once and keeps
@@ -134,7 +150,7 @@ export function SpeechModelSettings({
       {failed ? (
         <Callout
           tone="danger"
-          title={`parakeet ultra didn't download (${model.error ?? 'download.failed'}). flow keeps using parakeet v2.`}
+          title={`parakeet ultra didn't download: ${ultraFailureReason(model.error)}. flow keeps using parakeet v2.`}
           data-testid="talk-ultra-failed"
           action={
             <Button

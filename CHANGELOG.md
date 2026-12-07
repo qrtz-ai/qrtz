@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: when flow's parakeet ultra download fails, flow settings › speech model says why in plain words (for example, couldn't reach the download server) instead of a code like (checksum).
+
 ## 0.4.11 (2026-12-03)
 
 - Fix: if flow is set to Parakeet Ultra but its download never finished (for example qrtz quit mid-download), flow settings › speech model shows a download parakeet ultra button to start it again.
