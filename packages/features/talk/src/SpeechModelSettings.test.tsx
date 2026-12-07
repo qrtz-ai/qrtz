@@ -5,7 +5,11 @@ import { createRoot } from 'react-dom/client';
 import type { QrtzClient, UltraModelState } from '@qrtz/core';
 import { QrtzClientProvider } from '@qrtz/core/react';
 import { ThemeProvider } from '@qrtz/ui';
-import { SpeechModelSettings, speechModelNote } from './SpeechModelSettings';
+import {
+  SpeechModelSettings,
+  speechModelNote,
+  ultraFailureReason,
+} from './SpeechModelSettings';
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -148,7 +152,7 @@ describe("flow's speech model (QRT-388)", () => {
     await m.render();
     await m.settle();
     expect(m.q('talk-ultra-failed')?.textContent).toContain(
-      "parakeet ultra didn't download (checksum). flow keeps using parakeet v2.",
+      "parakeet ultra didn't download: a downloaded file didn't match what we expected, so it wasn't used. flow keeps using parakeet v2.",
     );
     await act(async () => m.q('talk-ultra-retry')!.click());
     expect(
@@ -197,5 +201,29 @@ describe("flow's speech model (QRT-388)", () => {
       "isn't downloaded yet (632 mb)",
     );
     expect(speechModelNote('ultra', state({ state: 'failed' }))).toBe('');
+  });
+});
+
+describe('ultraFailureReason (QRT-399)', () => {
+  it('says why in words, never the raw code', () => {
+    for (const code of [
+      'network',
+      'checksum',
+      'busy',
+      'paused',
+      'download.failed',
+      'something-new',
+      null,
+      undefined,
+    ]) {
+      const r = ultraFailureReason(code);
+      expect(r.length).toBeGreaterThan(0);
+      expect(r).toBe(r.toLowerCase());
+      if (code) expect(r).not.toContain(code);
+    }
+    expect(ultraFailureReason('network')).toContain(
+      "couldn't reach the download server",
+    );
+    expect(ultraFailureReason('download.failed')).toBe('something went wrong');
   });
 });
