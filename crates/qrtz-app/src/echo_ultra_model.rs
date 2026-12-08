@@ -134,6 +134,12 @@ impl UltraModelSlot {
                 drop(busy);
                 return self.state();
             }
+            // QRT-403: a download that finished between the `installed()` check above and this claim already
+            // ran the install hook; don't start a second (up-to-date) one that would run it again.
+            if self.installed() {
+                drop(busy);
+                return self.state();
+            }
             *busy = Some(ctl.clone());
         }
         *self.error.lock().unwrap_or_else(crate::poison::recover) = None;
