@@ -191,10 +191,15 @@ function TalkOn({
                   onCopy={() =>
                     void qrtz
                       .invoke('talk:copy', { id: e.id })
-                      .then(() => toast('copied', 'success'))
+                      .then(
+                        () => toast('copied', 'success'),
+                        failed('copy that dictation'),
+                      )
                   }
                   onDelete={() =>
-                    void qrtz.invoke('talk:delete-entry', { id: e.id })
+                    void qrtz
+                      .invoke('talk:delete-entry', { id: e.id })
+                      .catch(failed('delete that dictation'))
                   }
                 />
               ))}
