@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 0.4.12 (2026-12-07)
+
 - Fix: when flow's parakeet ultra download fails, flow settings › speech model says why in plain words (for example, couldn't reach the download server) instead of a code like (checksum).
+
+- Fix: picking parakeet ultra twice in quick succession no longer starts two downloads at once (the second one could leave the first impossible to stop).
 
 ## 0.4.11 (2026-12-03)
 
