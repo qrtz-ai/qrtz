@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: if copying or deleting a dictation in flow's history fails, flow now says so (couldn't copy that dictation) instead of doing nothing.
+
 ## 0.4.12 (2026-12-07)
 
 - Fix: when flow's parakeet ultra download fails, flow settings › speech model says why in plain words (for example, couldn't reach the download server) instead of a code like (checksum).

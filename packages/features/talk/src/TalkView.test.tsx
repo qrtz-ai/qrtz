@@ -40,6 +40,8 @@ async function mount(
   initial: Record<string, unknown> = {},
   /** The unscoped `speech:status` (the speech notice's); the samples' "installed" when absent. */
   globalStatus?: () => Promise<SpeechSetupStatus>,
+  /** Per-channel answers that win over the samples (QRT-402: a rejecting `talk:copy`). */
+  answers: Record<string, (req: unknown) => Promise<unknown>> = {},
 ) {
   const calls: Call[] = [];
   // Several hooks listen to the same event (echo's switch and the speech notice both follow `speech:status`).
@@ -49,6 +51,7 @@ async function mount(
     subApp: 'talk',
     invoke: async (channel: string, req: unknown) => {
       calls.push({ channel, req });
+      if (answers[channel]) return answers[channel](req);
       if (channel === 'config:get') return cfg;
       if (channel === 'config:set') {
         cfg = { ...cfg, ...(req as { patch: object }).patch };
@@ -243,6 +246,33 @@ describe('echo on its bundled copy', () => {
     const v = await mount(async () => installed);
     expect(v.q('echo-bundled-notice')).toBeNull();
     expect(document.body.textContent).not.toMatch(/\bMB\b/);
+    v.unmount();
+  });
+});
+
+describe('flow history copy and delete (QRT-402)', () => {
+  const entry = {
+    id: 't1',
+    at: '2026-12-08T17:00:00.000Z',
+    text: 'hello from flow',
+    engine: 'on-device',
+    latency: {},
+  };
+  it('a failed copy shows the error instead of failing silently', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [entry],
+      'talk:copy': async () => {
+        throw new Error('clipboard unavailable');
+      },
+    });
+    expect(v.q('talk-error')).toBeNull();
+    await act(async () => v.q('talk-entry')!.click());
+    await v.settle();
+    expect(v.calls.some((c) => c.channel === 'talk:copy')).toBe(true);
+    expect(v.q('talk-error')?.textContent).toContain(
+      "couldn't copy that dictation",
+    );
+    expect(document.body.textContent).not.toContain('copied');
     v.unmount();
   });
 });
