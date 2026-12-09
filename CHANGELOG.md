@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## 0.4.13 (2026-12-08)
+
 - Fix: if copying or deleting a dictation in flow's history fails, flow now says so (couldn't copy that dictation) instead of doing nothing.
+- Fix: picking parakeet ultra just as its download finishes no longer runs the install step a second time.
+- Fix: 0.4.12 was tagged but never published (a test timed out in its release build before signing); its changes ship in 0.4.13.
 
 ## 0.4.12 (2026-12-07)
 
