@@ -110,6 +110,17 @@ export const ConfigSchema = z.object({
       pillMotion: PillMotionSchema,
       /** QRT-388: the speech model: Parakeet v2 (`standard`) or the opt-in Parakeet Ultra (downloaded on pick). */
       speechModel: z.enum(['standard', 'ultra']).default('standard'),
+      /** QRT-426: snippets. Say the cue anywhere in a dictation and flow types the saved text instead, exactly as
+       * written (after cleanup, so no capital or period is added). */
+      snippets: z
+        .array(
+          z.object({
+            say: z.string().min(1).max(60),
+            text: z.string().min(1).max(2000),
+          }),
+        )
+        .max(100)
+        .default([]),
     })
     .prefault({}),
   /** qrtz speech (ADR 0046). Model-agnostic: the engine and its models live inside the speech module. */

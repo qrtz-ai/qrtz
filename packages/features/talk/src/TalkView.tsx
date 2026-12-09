@@ -34,6 +34,7 @@ import {
 } from '@qrtz/core';
 import { entryMeta, parseTerm } from './format';
 import TalkSettings from './TalkSettings';
+import { SnippetsSection, type Snippet } from './Snippets';
 
 const CONSENT_NOTE =
   'parakeet downloads once from hugging face, is checked against the fingerprint built into qrtz, and stays on this mac.';
@@ -77,6 +78,12 @@ function useEcho() {
         data-testid="echo-error"
       />
     ),
+    snippets: (cfg?.talk.snippets ?? []) as Snippet[],
+    // QRT-426: the whole list is written (config arrays replace, they don't merge).
+    saveSnippets: (next: Snippet[]) =>
+      void qrtz
+        .invoke('config:set', { patch: { talk: { snippets: next } } })
+        .then((c) => setCfg(loadConfig(c)), err.fail('save the snippets')),
     download: () =>
       void qrtz.invoke('speech:download', { extensions: ['echo'] }).catch(fail),
     cancel: () =>
@@ -95,6 +102,8 @@ export default function TalkView() {
     );
   return (
     <TalkOn
+      snippets={echo.snippets}
+      onSaveSnippets={echo.saveSnippets}
       error={echo.error}
       notice={echo.notice}
       onDownload={echo.download}
@@ -104,11 +113,15 @@ export default function TalkView() {
 }
 
 function TalkOn({
+  snippets,
+  onSaveSnippets,
   error: echoError,
   notice,
   onDownload,
   onCancel,
 }: {
+  snippets: Snippet[];
+  onSaveSnippets: (next: Snippet[]) => void;
   error: ReactNode;
   notice: ReactNode;
   onDownload: () => void;
@@ -208,6 +221,7 @@ function TalkOn({
             <EmptyState title="nothing dictated yet" />
           )}
         </SettingsSection>
+        <SnippetsSection snippets={snippets} onSave={onSaveSnippets} />
         <SettingsSection title="dictionary" data-testid="talk-dictionary">
           <Stack as="form" dir="row" gap={2} onSubmit={addTerm}>
             <Input

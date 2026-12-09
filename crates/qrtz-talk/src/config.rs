@@ -28,6 +28,9 @@ pub struct TalkConfig {
     /// `talk.speechModel` (QRT-388): `standard` (the default) or `ultra` (the opt-in
     /// Ultra, once downloaded). `dictation.configure{asrModel}`; anything else is `standard`.
     pub speech_model: &'static str,
+    /// `talk.snippets` (QRT-426): cues the user says and the saved text flow types in their place, read leniently
+    /// ([`crate::snippets::from_config`]). Expanded after cleanup, so the saved text goes in exactly as written.
+    pub snippets: Vec<crate::snippets::Snippet>,
 }
 
 impl TalkConfig {
@@ -55,6 +58,7 @@ impl TalkConfig {
                 Some("ultra") => "ultra",
                 _ => "standard",
             },
+            snippets: crate::snippets::from_config(&t["snippets"]),
         }
     }
 }
@@ -84,6 +88,17 @@ mod tests {
         assert_eq!(m(json!("standard")), "standard");
         assert_eq!(m(json!("bogus")), "standard");
         assert_eq!(m(json!(true)), "standard");
+    }
+
+    /// QRT-426: snippets come from `talk.snippets`; none by default.
+    #[test]
+    fn snippets_are_read_from_the_config() {
+        assert!(TalkConfig::from_app_config(&json!({})).snippets.is_empty());
+        let c = TalkConfig::from_app_config(
+            &json!({"talk": {"snippets": [{"say": "my link", "text": "https://x.y"}]}}),
+        );
+        assert_eq!(c.snippets.len(), 1);
+        assert_eq!(c.snippets[0].text, "https://x.y");
     }
 
     #[test]

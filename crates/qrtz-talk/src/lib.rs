@@ -13,6 +13,7 @@ pub mod contract;
 pub mod level;
 pub mod mock;
 pub mod service;
+pub mod snippets;
 pub mod speech;
 pub mod store;
 

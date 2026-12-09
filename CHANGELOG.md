@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: flow snippets. Save a short cue and the text it stands for (flow's page › snippets), then say the cue anywhere in a dictation, like "my calendar link", and flow types the saved text instead, exactly as you wrote it. Free and on the device, with up to 100 snippets.
+
 ## 0.4.13 (2026-12-08)
 
 - Fix: if copying or deleting a dictation in flow's history fails, flow now says so (couldn't copy that dictation) instead of doing nothing.

@@ -150,6 +150,58 @@ export function DictionaryTerm({
   );
 }
 
+/**
+ * QRT-426: one flow snippet: the cue you say, an arrow, and the saved text flow types (kept on its own lines), with a
+ * remove button. Rows go in a PlainList.
+ */
+export function SnippetRow({
+  say,
+  text,
+  onRemove,
+}: {
+  say: string;
+  text: string;
+  onRemove: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <li
+      data-testid="talk-snippet"
+      style={{
+        listStyle: 'none',
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr) auto',
+        alignItems: 'start',
+        gap: t.space[2],
+        padding: `${t.space[2]} 0`,
+        borderBottom: `${tokens.border.hairline} solid ${t.color.border}`,
+      }}
+    >
+      <span style={{ display: 'grid', gap: tokens.space[0.5], minWidth: 0 }}>
+        <Text variant="caption">say “{say}”</Text>
+        <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          <Text variant="caption" muted>
+            {text}
+          </Text>
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label={`remove snippet ${say}`}
+        onClick={onRemove}
+        style={{
+          all: 'unset',
+          cursor: 'pointer',
+          display: 'inline-flex',
+          color: t.color.textMuted,
+        }}
+      >
+        <Icon name="close" size="sm" />
+      </button>
+    </li>
+  );
+}
+
 /** Wrapping row of DictionaryTerm chips. */
 export function TermList({ children }: { children: ReactNode }) {
   const t = useTheme();

@@ -276,3 +276,78 @@ describe('flow history copy and delete (QRT-402)', () => {
     v.unmount();
   });
 });
+
+describe('flow snippets (QRT-426)', () => {
+  const type = (input: HTMLElement, value: string) =>
+    act(async () => {
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!;
+      set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+  it('adds a snippet to talk.snippets and lists it', async () => {
+    const v = await mount(async () => installed);
+    expect(v.q('talk-snippets')?.textContent).toContain('say a short cue');
+    expect(v.q('talk-snippet-list')).toBeNull();
+    const add = v.q('talk-snippet-add') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    await type(v.q('talk-snippet-say')!, '  my   calendar link ');
+    await type(v.q('talk-snippet-text')!, 'https://cal.com/jared');
+    expect(add.disabled).toBe(false);
+    await act(async () => add.click());
+    await v.settle();
+    const sets = v.calls.filter((c) => c.channel === 'config:set');
+    expect(sets.map((c) => c.req)).toEqual([
+      {
+        patch: {
+          talk: {
+            snippets: [
+              { say: 'my calendar link', text: 'https://cal.com/jared' },
+            ],
+          },
+        },
+      },
+    ]);
+    expect(v.q('talk-snippet-list')?.textContent).toContain(
+      'https://cal.com/jared',
+    );
+    expect((v.q('talk-snippet-say') as HTMLInputElement).value).toBe('');
+    v.unmount();
+  });
+
+  it('refuses a cue you already have, and removes one', async () => {
+    const v = await mount(async () => installed, {
+      talk: {
+        snippets: [
+          { say: 'sign off', text: 'Best, Jared' },
+          { say: 'my email', text: 'j@qrtz.ai' },
+        ],
+      },
+    });
+    expect(
+      v.q('talk-snippet-list')?.querySelectorAll('[data-testid="talk-snippet"]')
+        .length,
+    ).toBe(2);
+    await type(v.q('talk-snippet-say')!, 'Sign Off');
+    await type(v.q('talk-snippet-text')!, 'x');
+    expect((v.q('talk-snippet-add') as HTMLButtonElement).disabled).toBe(true);
+    expect(v.q('talk-snippet-problem')?.textContent).toBe(
+      'you already have that one',
+    );
+    await act(async () =>
+      v
+        .q('talk-snippet-list')!
+        .querySelector<HTMLElement>('[aria-label="remove snippet sign off"]')!
+        .click(),
+    );
+    await v.settle();
+    const last = v.calls.filter((c) => c.channel === 'config:set').at(-1);
+    expect(last?.req).toEqual({
+      patch: { talk: { snippets: [{ say: 'my email', text: 'j@qrtz.ai' }] } },
+    });
+    v.unmount();
+  });
+});
