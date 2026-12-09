@@ -276,3 +276,50 @@ describe('flow history copy and delete (QRT-402)', () => {
     v.unmount();
   });
 });
+
+describe('flow dictionary import (QRT-405)', () => {
+  it('pastes a list, previews it, and saves the merged dictionary', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:dictionary': async () => [{ term: 'qrtz', aliases: [] }],
+      'talk:set-dictionary': async (req) =>
+        (req as { entries: unknown[] }).entries,
+    });
+    expect(v.q('talk-import')).toBeNull();
+    await act(async () => v.q('talk-term-import')!.click());
+    const apply = v.q('talk-import-apply') as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    const area = v.q('talk-import-text') as HTMLTextAreaElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )!.set!.call(area, 'cue arts -> qrtz\nParakeet\nBozniak');
+      area.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(v.q('talk-import-summary')?.textContent).toBe(
+      'adds 2 words · 1 word gets new spellings',
+    );
+    expect(apply.disabled).toBe(false);
+    await act(async () => apply.click());
+    await v.settle();
+    expect(
+      v.calls
+        .filter((c) => c.channel === 'talk:set-dictionary')
+        .map((c) => c.req),
+    ).toEqual([
+      {
+        entries: [
+          { term: 'qrtz', aliases: ['cue arts'] },
+          { term: 'Parakeet', aliases: [] },
+          { term: 'Bozniak', aliases: [] },
+        ],
+      },
+    ]);
+    expect(v.q('talk-import')).toBeNull();
+    expect(
+      v.q('talk-dictionary')!.querySelectorAll('[data-testid="talk-term"]')
+        .length,
+    ).toBe(3);
+    v.unmount();
+  });
+});
