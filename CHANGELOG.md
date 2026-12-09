@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: flow's history has a search box (finds a dictation by its words or the app you said it in), and a line at the top shows what flow did for you today: words dictated, your speaking speed, and the minutes saved against typing them at 40 wpm.
+
 ## 0.4.13 (2026-12-08)
 
 - Fix: if copying or deleting a dictation in flow's history fails, flow now says so (couldn't copy that dictation) instead of doing nothing.
