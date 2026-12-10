@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ActionMenu } from './ActionMenu';
 import { useTheme } from './theme';
 import { transition, tokens } from './tokens';
@@ -31,6 +31,7 @@ export function TalkHistoryRow({
 }) {
   const t = useTheme();
   const hint = useId();
+  const [hover, setHover] = useState(false);
   return (
     <li
       style={{
@@ -69,6 +70,8 @@ export function TalkHistoryRow({
           aria-describedby={hint}
           data-testid="talk-entry"
           onClick={onCopy}
+          onMouseEnter={() => setHover(true)}
+          onMouseLeave={() => setHover(false)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -79,7 +82,13 @@ export function TalkHistoryRow({
             display: 'grid',
             gap: t.space[1],
             minWidth: 0,
-            padding: `${t.space[3]} 0`,
+            // QRT-433: a click copies, so the row answers the pointer like the apps page's rows: its inset is
+            // pulled back out (negative margin) so the text stays on the column's edge and the fill bleeds into
+            // the gutter.
+            padding: `${t.space[3]} ${t.space[2]}`,
+            margin: `0 -${t.space[2]}`,
+            borderRadius: t.radius.md,
+            background: hover ? t.color.surfaceHover : 'transparent',
             cursor: 'pointer',
             transition: transition('background', 'hover', t),
           }}
@@ -147,18 +156,21 @@ export function DictionaryTerm({
       <Text variant="caption">{term}</Text>
       {aliases.length ? (
         <Text variant="caption" muted>
-          {aliases.join(', ')}
+          {`← ${aliases.join(', ')}`}
         </Text>
       ) : null}
       <button
         type="button"
         aria-label={`remove ${term}`}
         onClick={onRemove}
+        data-q-quiet=""
         style={{
           all: 'unset',
           cursor: 'pointer',
           display: 'inline-flex',
+          borderRadius: t.radius.sm,
           color: t.color.textMuted,
+          transition: transition('color', 'hover', t),
         }}
       >
         <Icon name="close" size="sm" />
@@ -206,11 +218,14 @@ export function SnippetRow({
         type="button"
         aria-label={`remove snippet ${say}`}
         onClick={onRemove}
+        data-q-quiet=""
         style={{
           all: 'unset',
           cursor: 'pointer',
           display: 'inline-flex',
+          borderRadius: t.radius.sm,
           color: t.color.textMuted,
+          transition: transition('color', 'hover', t),
         }}
       >
         <Icon name="close" size="sm" />
