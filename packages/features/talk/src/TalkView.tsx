@@ -390,7 +390,11 @@ function TalkOn({
           {history.length ? null : <EmptyState title="nothing dictated yet" />}
         </SettingsSection>
         <SnippetsSection snippets={snippets} onSave={onSaveSnippets} />
-        <SettingsSection title="dictionary" data-testid="talk-dictionary">
+        <SettingsSection
+          title="dictionary"
+          description="names and words flow should always spell your way."
+          data-testid="talk-dictionary"
+        >
           <Stack as="form" dir="row" gap={2} onSubmit={addTerm}>
             <Input
               aria-label="add a word"

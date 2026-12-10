@@ -3,10 +3,10 @@ import {
   Button,
   Input,
   PlainList,
-  SettingRow,
   SettingsSection,
   SnippetRow,
   Stack,
+  Text,
 } from '@qrtz/ui';
 
 export type Snippet = { say: string; text: string };
@@ -63,38 +63,45 @@ export function SnippetsSection({
       description="say a short cue and flow types your saved text: a link, an address, a sign-off."
       data-testid="talk-snippets"
     >
-      <Stack as="form" dir="row" gap={2} onSubmit={add}>
-        <Input
-          aria-label="say this"
-          placeholder="my calendar link"
-          value={say}
-          maxLength={MAX_SAY}
-          onChange={(e) => setSay(e.target.value)}
-          data-testid="talk-snippet-say"
-        />
-        <Input
-          aria-label="flow types"
-          placeholder="https://cal.com/you"
-          value={text}
-          maxLength={MAX_TEXT}
-          onChange={(e) => setText(e.target.value)}
-          data-testid="talk-snippet-text"
-        />
-        <Button
-          variant="secondary"
-          type="submit"
-          disabled={!!problem}
-          data-testid="talk-snippet-add"
-        >
-          add
-        </Button>
+      <Stack gap={1}>
+        <Stack as="form" dir="row" gap={2} onSubmit={add}>
+          <Input
+            aria-label="say this"
+            placeholder="my calendar link"
+            value={say}
+            maxLength={MAX_SAY}
+            onChange={(e) => setSay(e.target.value)}
+            data-testid="talk-snippet-say"
+          />
+          <Input
+            aria-label="flow types"
+            placeholder="https://cal.com/you"
+            value={text}
+            maxLength={MAX_TEXT}
+            onChange={(e) => setText(e.target.value)}
+            data-testid="talk-snippet-text"
+          />
+          <Button
+            variant="secondary"
+            type="submit"
+            disabled={!!problem}
+            data-testid="talk-snippet-add"
+          >
+            add
+          </Button>
+        </Stack>
+        {problem && problem !== 'empty' ? (
+          // QRT-433: a quiet caption right under the inputs, like the dictionary import's summary line.
+          <Text
+            variant="caption"
+            muted
+            role="status"
+            data-testid="talk-snippet-problem"
+          >
+            {problem}
+          </Text>
+        ) : null}
       </Stack>
-      {problem && problem !== 'empty' ? (
-        <SettingRow
-          description={problem}
-          descriptionTestId="talk-snippet-problem"
-        />
-      ) : null}
       {snippets.length ? (
         <PlainList label="snippets" data-testid="talk-snippet-list">
           {snippets.map((s, i) => (
