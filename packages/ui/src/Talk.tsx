@@ -7,7 +7,8 @@ import { Icon } from './Icon';
 
 /**
  * One dictation in the talk history: the text at full width and a quiet meta line. A click (or Enter/Space)
- * copies it; right-click (or Shift+F10 / the Menu key) opens an ActionMenu with copy and delete.
+ * copies it; right-click (or Shift+F10 / the Menu key) opens an ActionMenu with copy and delete (and "fix a word"
+ * when `onFix` is given, QRT-428). `children` render under the row, inside its list item (the fix panel).
  */
 export function TalkHistoryRow({
   text,
@@ -15,6 +16,8 @@ export function TalkHistoryRow({
   flag,
   onCopy,
   onDelete,
+  onFix,
+  children,
 }: {
   text: string;
   meta: ReactNode;
@@ -22,6 +25,9 @@ export function TalkHistoryRow({
   flag?: string;
   onCopy: () => void;
   onDelete: () => void;
+  /** QRT-428: "fix a word" in the menu (correct a misheard word and teach flow the spelling). */
+  onFix?: () => void;
+  children?: ReactNode;
 }) {
   const t = useTheme();
   const hint = useId();
@@ -37,6 +43,16 @@ export function TalkHistoryRow({
         data-testid="talk-entry"
         actions={[
           { id: 'copy', label: 'copy', icon: 'copy', onSelect: onCopy },
+          ...(onFix
+            ? [
+                {
+                  id: 'fix',
+                  label: 'fix a word',
+                  icon: 'edit' as const,
+                  onSelect: onFix,
+                },
+              ]
+            : []),
           {
             id: 'delete',
             label: 'delete',
@@ -78,6 +94,7 @@ export function TalkHistoryRow({
           </span>
         </div>
       </ActionMenu>
+      {children}
     </li>
   );
 }

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: fix a misheard word right from flow's history. Right-click a dictation › fix a word, type what you said (select the wrong word first and it's filled in), and flow shows the dictation corrected; teach flow adds it to the dictionary so every dictation after gets it right. On the device, no list to edit by hand.
+
 ## 0.4.14 (2026-12-09)
 
 - Feature: flow snippets. Save a short cue and the text it stands for (flow's page › snippets), then say the cue anywhere in a dictation, like "my calendar link", and flow types the saved text instead, exactly as you wrote it. Free and on the device, with up to 100 snippets.
