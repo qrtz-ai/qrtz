@@ -33,7 +33,15 @@ import {
   loadConfig,
   type Config,
 } from '@qrtz/core';
-import { entryMeta, importSummary, importTerms, parseTerm } from './format';
+import {
+  entryMeta,
+  importSummary,
+  importTerms,
+  matchesSearch,
+  parseTerm,
+  statsLine,
+  todayStats,
+} from './format';
 import TalkSettings from './TalkSettings';
 
 const CONSENT_NOTE =
@@ -153,6 +161,10 @@ function TalkOn({
         );
       }, failed('import those words'));
   };
+  // QRT-394: search the history, and today's words / speed / time saved over it.
+  const [query, setQuery] = useState('');
+  const shown = history.filter((e) => matchesSearch(e, query));
+  const today = todayStats(history);
 
   useEffect(() => {
     void qrtz.invoke('talk:dictionary').then(setDict, () => {});
@@ -199,10 +211,27 @@ function TalkOn({
         data-testid="echo-offer"
         testIds={{ download: 'echo-download', retry: 'echo-download' }}
       >
-        <SettingsSection title="history" data-testid="talk-history">
+        <SettingsSection
+          title="history"
+          description={today ? statsLine(today) : undefined}
+          data-testid="talk-history"
+        >
           {history.length ? (
+            <Input
+              type="search"
+              aria-label="search history"
+              placeholder="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              data-testid="talk-history-search"
+            />
+          ) : null}
+          {history.length && !shown.length ? (
+            <EmptyState title="no dictations match" />
+          ) : null}
+          {shown.length ? (
             <PlainList label="dictation history">
-              {history.map((e) => (
+              {shown.map((e) => (
                 <TalkHistoryRow
                   key={e.id}
                   text={e.text}
@@ -224,9 +253,8 @@ function TalkOn({
                 />
               ))}
             </PlainList>
-          ) : (
-            <EmptyState title="nothing dictated yet" />
-          )}
+          ) : null}
+          {history.length ? null : <EmptyState title="nothing dictated yet" />}
         </SettingsSection>
         <SettingsSection title="dictionary" data-testid="talk-dictionary">
           <Stack as="form" dir="row" gap={2} onSubmit={addTerm}>

@@ -323,3 +323,59 @@ describe('flow dictionary import (QRT-405)', () => {
     v.unmount();
   });
 });
+
+describe('flow history search and today line (QRT-394)', () => {
+  const entry = (id: string, text: string, app: string, ago = 0) => ({
+    id,
+    at: Date.now() - ago,
+    text,
+    engine: 'on-device',
+    durationMs: 30_000,
+    latency: {},
+    app,
+  });
+  it("filters history as you type and shows today's words", async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [
+        entry('a', 'ship the build on friday', 'Slack'),
+        entry('b', 'remind me to call Grace', 'Notes'),
+      ],
+    });
+    expect(v.q('talk-history')?.textContent).toContain('today · 10 words');
+    const rows = () =>
+      v.q('talk-history')!.querySelectorAll('[data-testid="talk-entry"]');
+    expect(rows().length).toBe(2);
+    const search = v.q('talk-history-search')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(search, 'GRACE');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(rows().length).toBe(1);
+    expect(rows()[0]!.textContent).toContain('call Grace');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!.call(search, 'monday');
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(rows().length).toBe(0);
+    expect(v.q('talk-history')?.textContent).toContain('no dictations match');
+    expect(v.q('talk-history')?.textContent).not.toContain(
+      'nothing dictated yet',
+    );
+    v.unmount();
+  });
+  it('shows no search and no today line with no history', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [],
+    });
+    expect(v.q('talk-history-search')).toBeNull();
+    expect(v.q('talk-history')?.textContent).not.toContain('today ·');
+    expect(v.q('talk-history')?.textContent).toContain('nothing dictated yet');
+    v.unmount();
+  });
+});
