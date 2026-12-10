@@ -38,7 +38,9 @@ import {
   importSummary,
   importTerms,
   matchesSearch,
+  dictateWith,
   parseTerm,
+  startHint,
   statsLine,
   teachFix,
   todayStats,
@@ -89,6 +91,11 @@ function useEcho() {
       />
     ),
     snippets: (cfg?.talk.snippets ?? []) as Snippet[],
+    // QRT-404: your own hold key and toggle shortcut, for the "how to start" words.
+    keys: {
+      pushKey: cfg?.talk.pushKey,
+      toggleHotkey: cfg?.talk.toggleHotkey,
+    },
     // QRT-426: the whole list goes to the host's own channel (flow's view can't write config).
     saveSnippets: (next: Snippet[]) =>
       void qrtz
@@ -114,12 +121,15 @@ export default function TalkView() {
   if (echo.loaded && !echo.on)
     return (
       <Page data-testid="talk-off">
-        <SettingRow description="flow is off: turn it on in apps to dictate with fn" />
+        <SettingRow
+          description={`flow is off: turn it on in apps to ${dictateWith(echo.keys)}`}
+        />
         {echo.notice}
       </Page>
     );
   return (
     <TalkOn
+      keys={echo.keys}
       snippets={echo.snippets}
       onSaveSnippets={echo.saveSnippets}
       error={echo.error}
@@ -131,6 +141,7 @@ export default function TalkView() {
 }
 
 function TalkOn({
+  keys,
   snippets,
   onSaveSnippets,
   error: echoError,
@@ -138,6 +149,7 @@ function TalkOn({
   onDownload,
   onCancel,
 }: {
+  keys: { pushKey?: string; toggleHotkey?: string };
   snippets: Snippet[];
   onSaveSnippets: (next: Snippet[]) => void;
   error: ReactNode;
@@ -268,7 +280,7 @@ function TalkOn({
       >
         <SettingsSection
           title="history"
-          description={today ? statsLine(today) : undefined}
+          description={today ? statsLine(today) : startHint(keys)}
           data-testid="talk-history"
         >
           {history.length ? (

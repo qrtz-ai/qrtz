@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   entryMeta,
   matchesSearch,
+  dictateWith,
   parseTerm,
+  startHint,
   statsLine,
   teachFix,
   todayStats,
@@ -79,6 +81,30 @@ describe('history stats and search (QRT-394)', () => {
     expect(matchesSearch(e, 'slack')).toBe(true);
     expect(matchesSearch(e, 'monday')).toBe(false);
     expect(matchesSearch({ text: 'x' }, 'slack')).toBe(false);
+  });
+});
+
+describe('how to start (QRT-404)', () => {
+  it('names your own hold key and toggle shortcut', () => {
+    expect(startHint({ toggleHotkey: 'CommandOrControl+Shift+Space' })).toMatch(
+      /^hold fn to talk in any app, or press \S/,
+    );
+    expect(startHint({ pushKey: 'right-option', toggleHotkey: '' })).toBe(
+      'hold right ⌥ to talk in any app',
+    );
+    expect(startHint({ pushKey: '', toggleHotkey: 'Alt+Space' })).toMatch(
+      /^press .+ to start and stop talking in any app$/,
+    );
+    expect(startHint({ pushKey: '', toggleHotkey: '' })).toBe(
+      "no talk key is set: pick one in flow's settings",
+    );
+  });
+  it('says which key flow dictates with when it is off', () => {
+    expect(dictateWith({})).toBe('dictate with fn');
+    expect(dictateWith({ pushKey: 'right-command' })).toBe(
+      'dictate with right ⌘',
+    );
+    expect(dictateWith({ pushKey: '', toggleHotkey: '' })).toBe('dictate');
   });
 });
 

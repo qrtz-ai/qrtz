@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: flow's page says how to start with the keys you actually set (for example hold right ⌘ to talk in any app, or press your toggle shortcut) instead of always saying fn, and says where to set one if none is set.
 - Feature: fix a misheard word right from flow's history. Right-click a dictation › fix a word, type what you said (select the wrong word first and it's filled in), and flow shows the dictation corrected; teach flow adds it to the dictionary so every dictation after gets it right. On the device, no list to edit by hand.
 
 ## 0.4.14 (2026-12-09)

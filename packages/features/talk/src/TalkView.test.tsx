@@ -195,7 +195,9 @@ describe("echo's view offers parakeet in place (ADR 0175)", () => {
     const v = await mount(async () => none, {
       modules: { echo: { enabled: false } },
     });
-    expect(v.q('talk-off')?.textContent).toContain('turn it on in apps');
+    expect(v.q('talk-off')?.textContent).toContain(
+      'turn it on in apps to dictate with fn',
+    );
     expect(v.q('echo-offer')).toBeNull();
     expect(v.q('echo-switch')).toBeNull();
     v.unmount();
@@ -460,6 +462,23 @@ describe('flow history search and today line (QRT-394)', () => {
     expect(v.q('talk-history-search')).toBeNull();
     expect(v.q('talk-history')?.textContent).not.toContain('today ·');
     expect(v.q('talk-history')?.textContent).toContain('nothing dictated yet');
+    // QRT-404: with nothing today, the line says how to start, with the default keys.
+    expect(v.q('talk-history')?.textContent).toContain(
+      'hold fn to talk in any app, or press',
+    );
+    v.unmount();
+  });
+  it('names the hold key you picked, not a hard-coded fn (QRT-404)', async () => {
+    const v = await mount(
+      async () => installed,
+      { talk: { pushKey: 'right-command', toggleHotkey: '' } },
+      undefined,
+      { 'talk:history': async () => [] },
+    );
+    expect(v.q('talk-history')?.textContent).toContain(
+      'hold right ⌘ to talk in any app',
+    );
+    expect(v.q('talk-history')?.textContent).not.toContain('press');
     v.unmount();
   });
 });
