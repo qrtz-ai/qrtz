@@ -89,7 +89,7 @@ Use `transition(prop, "hover" | "enter" | "exit")` instead of raw durations. Red
 
 ## Focus
 
-Global `:focus-visible` ring for every control (it beats inline `outline` and `all: unset`). Opt out only for programmatically focused containers with `data-q-no-ring`.
+Global `:focus-visible` ring for every control (it beats inline `outline` and `all: unset`). Opt out only for programmatically focused containers with `data-q-no-ring`. Hover and press are global too: every `Button` variant and `IconButton` gets a quiet hover fill (pointer devices only) and presses to 97%; a muted inline control marked `data-q-quiet` brightens to `color.text` on hover.
 
 | Token | CSS variable | Value |
 |---|---|---|

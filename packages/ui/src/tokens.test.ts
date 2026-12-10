@@ -14,4 +14,17 @@ describe('tokens', () => {
     expect(css).toContain('--q-color-bg:#0a0a0a;');
     expect(css).toContain('prefers-reduced-motion');
   });
+  it('gives every button variant and icon button a hover and a press (QRT-433)', () => {
+    const css = globalCss();
+    const vars = tokensToCssVars();
+    for (const v of ['primary', 'secondary', 'ghost', 'danger'])
+      expect(css).toContain(`button[data-variant=${v}]:not(:disabled):hover`);
+    expect(css).toContain('[data-q-icon-button]:not(:disabled):hover');
+    expect(css).toContain('[data-q-quiet]:hover');
+    expect(css).toContain('button[data-variant]:not(:disabled):active');
+    // Hover fills only where a pointer can hover, and only from existing color vars.
+    expect(css).toContain('@media (hover:hover)');
+    for (const m of css.matchAll(/var\((--q-[a-z0-9-]+)\)/g))
+      expect(vars, m[1]).toHaveProperty(m[1]!);
+  });
 });

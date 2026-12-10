@@ -510,6 +510,7 @@ export function IconButton({
       disabled={disabled}
       data-testid={testId}
       data-badge={badge ? '' : undefined}
+      data-q-icon-button=""
       onClick={onClick}
       style={{
         all: 'unset',
@@ -532,7 +533,11 @@ export function IconButton({
               ? t.color.danger
               : t.color.textMuted,
         ...typeStyle('caption', t),
-        transition: transition('background', 'hover', t),
+        transition: transition(
+          ['background', 'color', 'transform'],
+          'hover',
+          t,
+        ),
       }}
     >
       <Icon name={icon} size="sm" fill={icon === 'stop'} />
