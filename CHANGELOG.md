@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Feature: bring your words with you. flow's dictionary › import a list takes a whole pasted list, such as the words and replacements you set up in another dictation app or a note: one per line as written = heard, heard -> written, or plain words. It shows what it will add before you save, merges with the words you already have, and never adds duplicates.
 - Feature: flow's history has a search box (finds a dictation by its words or the app you said it in), and a line at the top shows what flow did for you today: words dictated, your speaking speed, and the minutes saved against typing them at 40 wpm.
 
 ## 0.4.13 (2026-12-08)
