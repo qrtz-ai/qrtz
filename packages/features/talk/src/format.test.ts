@@ -6,6 +6,7 @@ import {
   parseTerm,
   startHint,
   statsLine,
+  teachFix,
   todayStats,
   wordCount,
 } from './format';
@@ -104,5 +105,69 @@ describe('how to start (QRT-404)', () => {
       'dictate with right ⌘',
     );
     expect(dictateWith({ pushKey: '', toggleHotkey: '' })).toBe('dictate');
+  });
+});
+
+describe('teachFix (QRT-428)', () => {
+  const text = 'ship it to cue arts today, Cue  Arts said so';
+  it('adds what flow heard as a spelling of what you said, and fixes the dictation', () => {
+    const r = teachFix(text, ' cue arts ', 'qrtz', []);
+    expect(r).toEqual({
+      entries: [{ term: 'qrtz', aliases: ['cue arts'] }],
+      fixed: 'ship it to qrtz today, qrtz said so',
+      known: false,
+    });
+  });
+  it('merges into an existing word (any case) and keeps the rest untouched', () => {
+    const dict = [
+      { term: 'Qrtz', aliases: ['quartz'] },
+      { term: 'flow', aliases: [] },
+    ];
+    const r = teachFix(text, 'cue arts', 'qrtz', dict);
+    expect('entries' in r && r.entries).toEqual([
+      { term: 'Qrtz', aliases: ['quartz', 'cue arts'] },
+      { term: 'flow', aliases: [] },
+    ]);
+    expect(dict[0]!.aliases).toEqual(['quartz']);
+  });
+  it('says known when the spelling is already there', () => {
+    const r = teachFix(text, 'Cue Arts', 'qrtz', [
+      { term: 'qrtz', aliases: ['cue arts'] },
+    ]);
+    expect('known' in r && r.known).toBe(true);
+  });
+  it('matches whole words only, with or without a hyphen between them', () => {
+    expect(teachFix('rescue arts', 'cue arts', 'qrtz', [])).toEqual({
+      reason: '"cue arts" isn\'t in this dictation',
+    });
+    const r = teachFix('cue-arts rocks', 'cue arts', 'qrtz', []);
+    expect('fixed' in r && r.fixed).toBe('qrtz rocks');
+  });
+  it('treats regex characters in what was heard literally', () => {
+    const r = teachFix('call c++ (now)', 'c++', 'C plus plus', []);
+    expect('fixed' in r && r.fixed).toBe('call C plus plus (now)');
+    expect(teachFix('call c (now)', 'c.', 'C', [])).toHaveProperty('reason');
+  });
+  it('gives a reason instead when it cannot help', () => {
+    expect(teachFix(text, '', 'qrtz', [])).toHaveProperty('reason');
+    expect(teachFix(text, 'cue arts', 'CUE ARTS', [])).toEqual({
+      reason: 'those are the same word',
+    });
+    expect(teachFix(text, 'cue arts', 'x'.repeat(81), [])).toHaveProperty(
+      'reason',
+    );
+    const full = [
+      { term: 'qrtz', aliases: Array.from({ length: 10 }, (_, i) => `q${i}`) },
+    ];
+    expect(teachFix(text, 'cue arts', 'qrtz', full)).toEqual({
+      reason: '"qrtz" already has 10 spellings',
+    });
+    const big = Array.from({ length: 500 }, (_, i) => ({
+      term: `w${i}`,
+      aliases: [],
+    }));
+    expect(teachFix(text, 'cue arts', 'qrtz', big)).toEqual({
+      reason: 'the dictionary is full (500 words)',
+    });
   });
 });

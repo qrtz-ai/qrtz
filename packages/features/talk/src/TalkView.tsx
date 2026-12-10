@@ -42,6 +42,7 @@ import {
   parseTerm,
   startHint,
   statsLine,
+  teachFix,
   todayStats,
 } from './format';
 import TalkSettings from './TalkSettings';
@@ -198,6 +199,39 @@ function TalkOn({
   const [query, setQuery] = useState('');
   const shown = history.filter((e) => matchesSearch(e, query));
   const today = todayStats(history);
+  // QRT-428: fix a misheard word in one dictation; flow learns the spelling for every dictation after it.
+  const [fixing, setFixing] = useState<{
+    id: string;
+    heard: string;
+    written: string;
+  } | null>(null);
+  const startFix = (e: TalkEntry) => {
+    // A word selected in that dictation fills "heard" in.
+    const sel = window.getSelection?.()?.toString().trim() ?? '';
+    const heard = sel && sel.length <= 80 && e.text.includes(sel) ? sel : '';
+    setFixing({ id: e.id, heard, written: '' });
+  };
+  const fixEntry = fixing ? history.find((e) => e.id === fixing.id) : undefined;
+  const fixResult =
+    fixing && fixEntry
+      ? teachFix(fixEntry.text, fixing.heard, fixing.written, dict)
+      : null;
+  const fixReady = !!fixResult && !('reason' in fixResult);
+  const applyFix = () => {
+    if (!fixing || !fixResult || 'reason' in fixResult) return;
+    const written = fixing.written.trim().replace(/\s+/g, ' ');
+    const done = () => {
+      setFixing(null);
+      toast(`flow will write "${written}" from now on`, 'success');
+    };
+    if (fixResult.known) return done();
+    void qrtz
+      .invoke('talk:set-dictionary', { entries: fixResult.entries })
+      .then((saved) => {
+        setDict(saved);
+        done();
+      }, failed('teach flow that word'));
+  };
 
   useEffect(() => {
     void qrtz.invoke('talk:dictionary').then(setDict, () => {});
@@ -283,7 +317,73 @@ function TalkOn({
                       .invoke('talk:delete-entry', { id: e.id })
                       .catch(failed('delete that dictation'))
                   }
-                />
+                  onFix={() => startFix(e)}
+                >
+                  {fixing?.id === e.id ? (
+                    <Stack
+                      as="form"
+                      gap={2}
+                      onSubmit={applyFix}
+                      data-testid="talk-fix"
+                    >
+                      <Stack dir="row" gap={2}>
+                        <Input
+                          aria-label="flow heard"
+                          placeholder="flow heard"
+                          value={fixing.heard}
+                          maxLength={80}
+                          onChange={(ev) =>
+                            setFixing({ ...fixing, heard: ev.target.value })
+                          }
+                          data-testid="talk-fix-heard"
+                        />
+                        <Input
+                          aria-label="you said"
+                          placeholder="you said"
+                          value={fixing.written}
+                          maxLength={80}
+                          autoFocus
+                          onChange={(ev) =>
+                            setFixing({ ...fixing, written: ev.target.value })
+                          }
+                          data-testid="talk-fix-written"
+                        />
+                      </Stack>
+                      <Stack dir="row" gap={2} align="center" justify="between">
+                        <Text
+                          variant="caption"
+                          muted
+                          aria-live="polite"
+                          data-testid="talk-fix-preview"
+                        >
+                          {fixResult && 'reason' in fixResult
+                            ? fixResult.reason
+                            : fixResult
+                              ? fixResult.fixed
+                              : ''}
+                        </Text>
+                        <Stack dir="row" gap={2}>
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            onClick={() => setFixing(null)}
+                            data-testid="talk-fix-cancel"
+                          >
+                            cancel
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            type="submit"
+                            disabled={!fixReady}
+                            data-testid="talk-fix-apply"
+                          >
+                            teach flow
+                          </Button>
+                        </Stack>
+                      </Stack>
+                    </Stack>
+                  ) : null}
+                </TalkHistoryRow>
               ))}
             </PlainList>
           ) : null}

@@ -243,3 +243,67 @@ export function dictateWith(talk: {
   const key = pushKeyLabel(talk.pushKey) ?? toggleKeyLabel(talk.toggleHotkey);
   return key ? `dictate with ${key}` : 'dictate';
 }
+
+/** `s` with its runs of space collapsed and trimmed. */
+const squash = (s: string) => s.trim().replace(/\s+/g, ' ');
+
+/** A case-insensitive, whole-word match of `phrase` (its words joined by any space or a hyphen, like the host's). */
+function phraseRegex(phrase: string): RegExp {
+  const words = squash(phrase)
+    .split(' ')
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])${words.join('[\\s-]+')}(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
+}
+
+/**
+ * QRT-428: fix a misheard word in one dictation and teach flow the spelling. "heard" (what the dictation says) is
+ * added as a heard-as spelling of "written", so every later dictation gets it right; the entry's own text comes back
+ * corrected (`fixed`) for the preview. A reason instead when it can't be done: "heard" isn't in that dictation, the
+ * two are the same, or a dictionary limit (500 words, 10 spellings each) is in the way. `known` is true when the
+ * dictionary already had that spelling (nothing to save).
+ */
+export function teachFix(
+  text: string,
+  heardIn: string,
+  writtenIn: string,
+  dict: { term: string; aliases: string[] }[],
+):
+  | {
+      entries: { term: string; aliases: string[] }[];
+      fixed: string;
+      known: boolean;
+    }
+  | { reason: string } {
+  const heard = squash(heardIn);
+  const written = squash(writtenIn);
+  if (!heard || !written)
+    return { reason: 'type what flow heard and what you said' };
+  if (!fits(heard) || !fits(written))
+    return { reason: 'keep each one under 80 characters' };
+  if (heard.toLowerCase() === written.toLowerCase())
+    return { reason: 'those are the same word' };
+  const re = phraseRegex(heard);
+  if (!re.test(text)) return { reason: `"${heard}" isn't in this dictation` };
+  re.lastIndex = 0;
+  const fixed = text.replace(re, () => written);
+  const entries = dict.map((e) => ({ ...e, aliases: [...e.aliases] }));
+  const at = entries.findIndex(
+    (e) => e.term.toLowerCase() === written.toLowerCase(),
+  );
+  if (at >= 0) {
+    const have = entries[at]!;
+    if (have.aliases.some((a) => a.toLowerCase() === heard.toLowerCase()))
+      return { entries, fixed, known: true };
+    if (have.aliases.length >= MAX_ALIASES)
+      return { reason: `"${have.term}" already has ${MAX_ALIASES} spellings` };
+    have.aliases.push(heard);
+    return { entries, fixed, known: false };
+  }
+  if (entries.length >= MAX_TERMS)
+    return { reason: `the dictionary is full (${MAX_TERMS} words)` };
+  entries.push({ term: written, aliases: [heard] });
+  return { entries, fixed, known: false };
+}

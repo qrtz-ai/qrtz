@@ -482,3 +482,97 @@ describe('flow history search and today line (QRT-394)', () => {
     v.unmount();
   });
 });
+
+describe('flow history: fix a word (QRT-428)', () => {
+  const entry = {
+    id: 't1',
+    at: '2026-12-10T17:00:00.000Z',
+    text: 'send it to cue arts today',
+    engine: 'on-device',
+    latency: {},
+  };
+  const type = (input: HTMLElement, value: string) =>
+    act(async () => {
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!;
+      set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  const openFix = async (v: Awaited<ReturnType<typeof mount>>) => {
+    await act(async () => {
+      v.q('talk-entry')!.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+    });
+    const item = document.querySelector<HTMLElement>(
+      '[data-testid="talk-entry-fix"]',
+    );
+    expect(item?.textContent).toBe('fix a word');
+    await act(async () => item!.click());
+  };
+
+  it('teaches the dictionary what flow heard, from the history menu', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [entry],
+      'talk:dictionary': async () => [{ term: 'flow', aliases: [] }],
+      'talk:set-dictionary': async (req) =>
+        (req as { entries: unknown[] }).entries,
+    });
+    expect(v.q('talk-fix')).toBeNull();
+    await openFix(v);
+    const apply = v.q('talk-fix-apply') as HTMLButtonElement;
+    expect(apply.disabled).toBe(true);
+    await type(v.q('talk-fix-heard')!, 'cue art');
+    await type(v.q('talk-fix-written')!, 'qrtz');
+    expect(v.q('talk-fix-preview')?.textContent).toBe(
+      '"cue art" isn\'t in this dictation',
+    );
+    expect(apply.disabled).toBe(true);
+    await type(v.q('talk-fix-heard')!, 'cue arts');
+    expect(v.q('talk-fix-preview')?.textContent).toBe('send it to qrtz today');
+    expect(apply.disabled).toBe(false);
+    await act(async () => apply.click());
+    await v.settle();
+    expect(
+      v.calls
+        .filter((c) => c.channel === 'talk:set-dictionary')
+        .map((c) => c.req),
+    ).toEqual([
+      {
+        entries: [
+          { term: 'flow', aliases: [] },
+          { term: 'qrtz', aliases: ['cue arts'] },
+        ],
+      },
+    ]);
+    expect(v.q('talk-fix')).toBeNull();
+    // The dictionary shows the new word with what flow heard.
+    expect(v.q('talk-dictionary')?.textContent).toContain('cue arts');
+    // Nothing was copied: the fix only teaches flow.
+    expect(v.calls.some((c) => c.channel === 'talk:copy')).toBe(false);
+    v.unmount();
+  });
+
+  it('a failed save says so and keeps the panel open', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [entry],
+      'talk:set-dictionary': async () => {
+        throw new Error('nope');
+      },
+    });
+    await openFix(v);
+    await type(v.q('talk-fix-heard')!, 'cue arts');
+    await type(v.q('talk-fix-written')!, 'qrtz');
+    await act(async () => (v.q('talk-fix-apply') as HTMLButtonElement).click());
+    await v.settle();
+    expect(v.q('talk-error')?.textContent).toContain(
+      "couldn't teach flow that word",
+    );
+    expect(v.q('talk-fix')).not.toBeNull();
+    await act(async () => v.q('talk-fix-cancel')!.click());
+    expect(v.q('talk-fix')).toBeNull();
+    v.unmount();
+  });
+});
