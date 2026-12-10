@@ -510,6 +510,7 @@ export function IconButton({
       disabled={disabled}
       data-testid={testId}
       data-badge={badge ? '' : undefined}
+      data-q-icon-button=""
       onClick={onClick}
       style={{
         all: 'unset',
@@ -532,7 +533,11 @@ export function IconButton({
               ? t.color.danger
               : t.color.textMuted,
         ...typeStyle('caption', t),
-        transition: transition('background', 'hover', t),
+        transition: transition(
+          ['background', 'color', 'transform'],
+          'hover',
+          t,
+        ),
       }}
     >
       <Icon name={icon} size="sm" fill={icon === 'stop'} />
@@ -770,7 +775,9 @@ export function SettingRow({
       <span
         style={{
           minWidth: 0,
-          flex: '1 1 auto',
+          // Basis 0: a long description wraps instead of squeezing the control column (QRT-433), so every
+          // select in a section is the same width.
+          flex: '1 1 0',
           display: 'grid',
           gap: tokens.space[0.5],
         }}

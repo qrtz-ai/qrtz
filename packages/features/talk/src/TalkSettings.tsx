@@ -1,6 +1,5 @@
 import {
   Callout,
-  Field,
   Input,
   Select,
   SettingRow,
@@ -82,14 +81,14 @@ export default function TalkSettings() {
               (v) => set({ blockGlobeKey: v }),
             )
           : null}
-        <Field label="toggle shortcut">
+        <SettingRow label="toggle shortcut">
           <Input
             key={talk.toggleHotkey ?? ''}
             defaultValue={talk.toggleHotkey ?? 'CommandOrControl+Shift+Space'}
             data-testid="talk-toggle-hotkey"
             onBlur={(e) => set({ toggleHotkey: e.target.value.trim() })}
           />
-        </Field>
+        </SettingRow>
         {toggle('warm mic', 'talk-warm-mic', talk.warmMic, false, (v) =>
           set({ warmMic: v }),
         )}

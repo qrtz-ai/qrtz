@@ -85,6 +85,8 @@ export function Button({
           display: 'inline-flex',
           // A long label stays inside its container: clipped, never wider than it (QRT-304).
           maxWidth: '100%',
+          // In a row beside an input the input gives way, not the button: its label keeps its padding (QRT-433).
+          flexShrink: 0,
           overflow: 'hidden',
           alignItems: 'center',
           justifyContent: 'center',
