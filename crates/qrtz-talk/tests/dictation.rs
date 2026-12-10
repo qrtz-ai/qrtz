@@ -290,3 +290,18 @@ async fn the_view_carries_a_typed_error_kind_on_the_wire() {
     let v = r.svc.call("talk:start", json!({})).await.unwrap();
     assert_eq!(v["errorKind"], "mic-denied");
 }
+
+/// QRT-426: a snippet's cue is replaced by its saved text after cleanup: typed and kept in history exactly as saved.
+#[tokio::test(start_paused = true)]
+async fn a_snippet_cue_types_its_saved_text() {
+    let r = rig(RigOpts {
+        config: json!({"talk": {"snippets": [{"say": "I think", "text": "I'm sure\nof it"}]}}),
+        ..Default::default()
+    });
+    let v = r.dictate(400).await;
+    let e = v.last.expect("an entry");
+    assert!(e.text.contains("I'm sure\nof it"), "history: {:?}", e.text);
+    assert!(!e.text.contains("I think"), "history: {:?}", e.text);
+    let ins = r.helper.sent_of("insert.text");
+    assert_eq!(ins[0]["text"].as_str().unwrap(), format!("{} ", e.text));
+}

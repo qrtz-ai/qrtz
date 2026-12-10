@@ -684,6 +684,22 @@
         }
       ]
     },
+    "talk:set-snippets": {
+      "request": {
+        "snippets": [
+          {
+            "say": "my calendar link",
+            "text": "https://cal.com/jared"
+          }
+        ]
+      },
+      "response": [
+        {
+          "say": "my calendar link",
+          "text": "https://cal.com/jared"
+        }
+      ]
+    },
     "log:write": {
       "request": {
         "level": "error",

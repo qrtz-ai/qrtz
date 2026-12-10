@@ -107,6 +107,21 @@ export const DictionaryEntry = z.object({
 });
 export type DictionaryEntry = z.infer<typeof DictionaryEntry>;
 
+/**
+ * QRT-426: a flow snippet: the cue you say and the text flow types instead. The cue starts with a letter or digit (a
+ * cue that opens with punctuation, like "@home", would only match as a whole dictation, so it is refused). Same limits
+ * as `talk.snippets` in the config (100 entries, cue 1-60, text 1-2000).
+ */
+export const Snippet = z.object({
+  say: z
+    .string()
+    .min(1)
+    .max(60)
+    .regex(/^[\p{L}\p{N}]/u),
+  text: z.string().min(1).max(2000),
+});
+export type Snippet = z.infer<typeof Snippet>;
+
 /** QRT-388: Flow's speech model (`talk.speechModel`): Parakeet v2 (`standard`) or the opt-in Parakeet Ultra. */
 export const SpeechModelChoice = z.enum(['standard', 'ultra']);
 export type SpeechModelChoice = z.infer<typeof SpeechModelChoice>;

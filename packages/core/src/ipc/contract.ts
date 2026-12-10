@@ -14,6 +14,7 @@ import { MeetingNote } from '../note/notes';
 import { SummaryTemplateId } from '../note/templates';
 import {
   DictionaryEntry,
+  Snippet,
   TalkEntry,
   TalkView,
   UltraModelState,
@@ -528,6 +529,16 @@ export const ipcContract = {
     capability: 'talk.write',
     request: z.object({ entries: z.array(DictionaryEntry).max(500) }),
     response: z.array(DictionaryEntry),
+  }),
+  /**
+   * QRT-426: save flow's snippets (the whole list; `talk.snippets`). A dedicated channel, like the dictionary's, so
+   * flow's view never needs to write config itself (its `config:set` stays limited to its own on/off switch).
+   */
+  'talk:set-snippets': defineChannel({
+    version: 1,
+    capability: 'talk.write',
+    request: z.object({ snippets: z.array(Snippet).max(100) }),
+    response: z.array(Snippet),
   }),
   /** QRT-388: the opt-in Parakeet Ultra: installed, downloading (with progress), failed, or not there. */
   'talk:ultra-model': defineChannel({

@@ -245,3 +245,45 @@ async fn a_restarted_helper_forgets_late_finals() {
     assert_eq!(e.raw, cut.raw);
     assert!(e.error.is_none());
 }
+
+/// QRT-426: the late full text replaces the cut-short history entry with its snippets expanded, like the text that was
+/// typed (the raw text stays as the recogniser wrote it).
+#[tokio::test(start_paused = true)]
+async fn a_late_final_expands_snippets_in_history() {
+    let mut o = slow_final(short_wait());
+    o.config = serde_json::json!({"talk": {"snippets": [{"say": "think", "text": "SAVED-TEXT"}]}});
+    let r = rig(o);
+    hold(&r, 500).await;
+    until(|| r.svc.history().len() == 1, 3000).await;
+    sleep(1500).await;
+    let e = r.last_entry().unwrap();
+    assert_eq!(e.error.as_deref(), Some(MSG_LATE_FINAL));
+    assert_eq!(e.raw, r.helper.finals()[0]);
+    assert!(
+        e.raw.contains("think") && !e.raw.contains("SAVED-TEXT"),
+        "{:?}",
+        e.raw
+    );
+    assert!(
+        e.text.contains("SAVED-TEXT") && !e.text.contains("think"),
+        "{:?}",
+        e.text
+    );
+}
+
+/// QRT-426: with history off, the late full text that goes to the clipboard has its snippets expanded too.
+#[tokio::test(start_paused = true)]
+async fn a_late_final_to_the_clipboard_expands_snippets() {
+    let mut o = slow_final(short_wait());
+    o.config = serde_json::json!({"talk": {"saveHistory": false, "snippets": [{"say": "think", "text": "SAVED-TEXT"}]}});
+    let r = rig(o);
+    hold(&r, 500).await;
+    until(|| !r.view().active(), 3000).await;
+    sleep(1500).await;
+    let clip = r.clip.0.lock().unwrap().clone();
+    assert_eq!(clip.len(), 1, "{clip:?}");
+    assert!(
+        clip[0].contains("SAVED-TEXT") && !clip[0].contains("think"),
+        "{clip:?}"
+    );
+}

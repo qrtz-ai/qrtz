@@ -5,9 +5,10 @@
 //! (`speech-unavailable`), never a cloud fallback. Every wait has a timeout so a dictation always ends.
 //!
 //! Port of `apps/desktop/src/main/talk-service.ts` (busy ids 8eddeab, T1 2ea8a53, H5, T3/T4); ADR 0058.
-use crate::cleanup::cleanup_dictation;
+use crate::cleanup::{cleanup_dictation, CleanupResult};
 use crate::config::TalkConfig;
 use crate::contract::*;
+use crate::snippets::expand_snippets;
 use crate::speech::{
     bound_final, drive, fail_error, max_rejects, start_error, HelperAsrSpeech, SessionCtl, TalkValidator,
 };
@@ -1649,7 +1650,9 @@ impl TalkService {
             drop(g);
             tracing::warn!("late final with no history entry; copied to the clipboard");
             let cleaned = cleanup_dictation(&text, &dictionary, cfg.auto_cleanup);
-            self.deps().clipboard.write(&cleaned.text);
+            self.deps()
+                .clipboard
+                .write(&expand_snippets(&cleaned.text, &cfg.snippets));
             return;
         };
         if g.store.history[pos].raw.trim() == text {
@@ -1659,7 +1662,7 @@ impl TalkService {
         tracing::warn!("late final replaced a cut-short dictation in history");
         let e = &mut g.store.history[pos];
         e.raw = text;
-        e.text = cleaned.text;
+        e.text = expand_snippets(&cleaned.text, &cfg.snippets);
         e.cleanup = cleaned.method;
         e.error = Some(MSG_LATE_FINAL.to_owned());
         let entry = e.clone();
@@ -1808,6 +1811,12 @@ impl TalkService {
             }
             return own;
         }
+        // QRT-426: a dictation (never a ctrl command) gets its snippets after cleanup, so the saved text is typed
+        // and kept in history exactly as written.
+        let cleaned = CleanupResult {
+            text: expand_snippets(&cleaned.text, &cfg.snippets),
+            ..cleaned
+        };
         let mut insert: Option<Value> = None;
         let mut error: Option<String> = None;
         if cfg.auto_insert {

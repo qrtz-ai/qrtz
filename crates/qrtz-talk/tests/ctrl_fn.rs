@@ -343,3 +343,19 @@ async fn a_sleep_release_during_engine_start_runs_nothing() {
         }
     }
 }
+
+/// QRT-426: snippets are for dictation text only. A ctrl+fn command whose words match a cue goes to ctrl do exactly as
+/// spoken, never expanded into the saved text.
+#[tokio::test(start_paused = true)]
+async fn a_snippet_cue_in_a_ctrl_command_is_not_expanded() {
+    let r = rig(RigOpts {
+        config: json!({"talk": {"snippets": [{"say": "ship", "text": "SAVED-SNIPPET-TEXT"}]}}),
+        ..Default::default()
+    });
+    press(&r, true).await;
+    let cmds = r.commands.lock().unwrap().clone();
+    assert_eq!(cmds.len(), 1, "one command");
+    assert!(cmds[0].to_lowercase().contains("ship"), "{:?}", cmds[0]);
+    assert!(!cmds[0].contains("SAVED-SNIPPET-TEXT"), "{:?}", cmds[0]);
+    assert!(r.helper.sent_of("insert.text").is_empty(), "never inserted");
+}

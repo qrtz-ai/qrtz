@@ -7,6 +7,7 @@ import {
   Text,
   TalkHistoryRow,
   ActionMenu,
+  SnippetRow,
   TermList,
   Waveform,
   type SpeechSetupView,
@@ -50,6 +51,14 @@ export const History: S = {
           onCopy={noop}
           onDelete={noop}
         />
+      </PlainList>
+      <PlainList label="snippets">
+        <SnippetRow
+          say="my calendar link"
+          text="https://cal.com/jared"
+          onRemove={noop}
+        />
+        <SnippetRow say="sign off" text={'Best,\nJared'} onRemove={noop} />
       </PlainList>
       <TermList>
         <DictionaryTerm term="qrtz" aliases={['cue arts']} onRemove={noop} />
