@@ -88,11 +88,19 @@ function useEcho() {
       />
     ),
     snippets: (cfg?.talk.snippets ?? []) as Snippet[],
-    // QRT-426: the whole list is written (config arrays replace, they don't merge).
+    // QRT-426: the whole list goes to the host's own channel (flow's view can't write config).
     saveSnippets: (next: Snippet[]) =>
       void qrtz
-        .invoke('config:set', { patch: { talk: { snippets: next } } })
-        .then((c) => setCfg(loadConfig(c)), err.fail('save the snippets')),
+        .invoke('talk:set-snippets', { snippets: next })
+        .then(
+          (saved) =>
+            setCfg((c) =>
+              c
+                ? loadConfig({ ...c, talk: { ...c.talk, snippets: saved } })
+                : c,
+            ),
+          err.fail('save the snippets'),
+        ),
     download: () =>
       void qrtz.invoke('speech:download', { extensions: ['echo'] }).catch(fail),
     cancel: () =>

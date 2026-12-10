@@ -21,6 +21,9 @@ pub const MAX_SAY_CHARS: usize = 60;
 /// The longest saved text, in characters.
 pub const MAX_TEXT_CHARS: usize = 2000;
 
+/// A cue must start with a letter or digit: the in-sentence scan only starts at a word character, so a cue like "@home"
+/// could match only as a whole dictation. It is refused (here, in the config schema and by `talk:set-snippets`).
+///
 /// The snippets in a `talk.snippets` value, leniently: anything that isn't `{say, text}` strings, an empty cue or text, or
 /// one over the limits is skipped; the first of two cues that say the same words wins.
 pub fn from_config(v: &serde_json::Value) -> Vec<Snippet> {
@@ -37,7 +40,7 @@ pub fn from_config(v: &serde_json::Value) -> Vec<Snippet> {
             || text.trim().is_empty()
             || say.chars().count() > MAX_SAY_CHARS
             || text.chars().count() > MAX_TEXT_CHARS
-            || !say.chars().any(char::is_alphanumeric)
+            || !say.chars().next().is_some_and(char::is_alphanumeric)
         {
             continue;
         }
@@ -247,6 +250,7 @@ mod tests {
             {"say": "", "text": "x"},
             {"say": "blank", "text": "   "},
             {"say": "...", "text": "x"},
+            {"say": "@home", "text": "x"},
             {"say": 3, "text": "x"},
             "nope",
             {"say": "x".repeat(61), "text": "x"},

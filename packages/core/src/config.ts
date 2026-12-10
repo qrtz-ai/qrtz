@@ -115,7 +115,11 @@ export const ConfigSchema = z.object({
       snippets: z
         .array(
           z.object({
-            say: z.string().min(1).max(60),
+            say: z
+              .string()
+              .min(1)
+              .max(60)
+              .regex(/^[\p{L}\p{N}]/u),
             text: z.string().min(1).max(2000),
           }),
         )

@@ -7285,6 +7285,69 @@
         }
       }
     },
+    "talk:set-snippets": {
+      "version": 1,
+      "capability": "talk.write",
+      "request": {
+        "optional": false,
+        "schema": {
+          "type": "object",
+          "properties": {
+            "snippets": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "say": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60,
+                    "pattern": "^[\\p{L}\\p{N}]"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "say",
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "snippets"
+          ]
+        }
+      },
+      "response": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "say": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60,
+              "pattern": "^[\\p{L}\\p{N}]"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "say",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
     "talk:ultra-model": {
       "version": 1,
       "capability": "talk.read",
@@ -14990,7 +15053,8 @@
                   "say": {
                     "type": "string",
                     "minLength": 1,
-                    "maxLength": 60
+                    "maxLength": 60,
+                    "pattern": "^[\\p{L}\\p{N}]"
                   },
                   "text": {
                     "type": "string",

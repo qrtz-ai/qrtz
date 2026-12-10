@@ -915,6 +915,12 @@ export function createMockBridge(
       },
     ],
     'talk:dictionary': () => [],
+    // QRT-426: like the host, save the whole list into talk.snippets and say so.
+    'talk:set-snippets': ({ snippets }) => {
+      config = applyConfigPatch(config, { talk: { snippets } });
+      emit('config:changed', config);
+      return snippets;
+    },
     // QRT-388: the opt-in Parakeet Ultra; the browser mock "downloads" it at once.
     'talk:ultra-model': () => ultraModel(),
     'talk:ultra-model-use': ({ ultra }) => {

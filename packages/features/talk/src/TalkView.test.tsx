@@ -289,7 +289,10 @@ describe('flow snippets (QRT-426)', () => {
     });
 
   it('adds a snippet to talk.snippets and lists it', async () => {
-    const v = await mount(async () => installed);
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:set-snippets': async (req) =>
+        (req as { snippets: unknown[] }).snippets,
+    });
     expect(v.q('talk-snippets')?.textContent).toContain('say a short cue');
     expect(v.q('talk-snippet-list')).toBeNull();
     const add = v.q('talk-snippet-add') as HTMLButtonElement;
@@ -299,18 +302,14 @@ describe('flow snippets (QRT-426)', () => {
     expect(add.disabled).toBe(false);
     await act(async () => add.click());
     await v.settle();
-    const sets = v.calls.filter((c) => c.channel === 'config:set');
+    const sets = v.calls.filter((c) => c.channel === 'talk:set-snippets');
     expect(sets.map((c) => c.req)).toEqual([
       {
-        patch: {
-          talk: {
-            snippets: [
-              { say: 'my calendar link', text: 'https://cal.com/jared' },
-            ],
-          },
-        },
+        snippets: [{ say: 'my calendar link', text: 'https://cal.com/jared' }],
       },
     ]);
+    // Flow's view never writes config itself (the host refuses it); the dedicated channel carries the list.
+    expect(v.calls.some((c) => c.channel === 'config:set')).toBe(false);
     expect(v.q('talk-snippet-list')?.textContent).toContain(
       'https://cal.com/jared',
     );
@@ -319,14 +318,22 @@ describe('flow snippets (QRT-426)', () => {
   });
 
   it('refuses a cue you already have, and removes one', async () => {
-    const v = await mount(async () => installed, {
-      talk: {
-        snippets: [
-          { say: 'sign off', text: 'Best, Jared' },
-          { say: 'my email', text: 'j@qrtz.ai' },
-        ],
+    const v = await mount(
+      async () => installed,
+      {
+        talk: {
+          snippets: [
+            { say: 'sign off', text: 'Best, Jared' },
+            { say: 'my email', text: 'j@qrtz.ai' },
+          ],
+        },
       },
-    });
+      undefined,
+      {
+        'talk:set-snippets': async (req) =>
+          (req as { snippets: unknown[] }).snippets,
+      },
+    );
     expect(
       v.q('talk-snippet-list')?.querySelectorAll('[data-testid="talk-snippet"]')
         .length,
@@ -344,9 +351,11 @@ describe('flow snippets (QRT-426)', () => {
         .click(),
     );
     await v.settle();
-    const last = v.calls.filter((c) => c.channel === 'config:set').at(-1);
+    const last = v.calls
+      .filter((c) => c.channel === 'talk:set-snippets')
+      .at(-1);
     expect(last?.req).toEqual({
-      patch: { talk: { snippets: [{ say: 'my email', text: 'j@qrtz.ai' }] } },
+      snippets: [{ say: 'my email', text: 'j@qrtz.ai' }],
     });
     v.unmount();
   });

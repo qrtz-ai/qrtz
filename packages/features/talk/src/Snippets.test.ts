@@ -8,7 +8,12 @@ describe('snippet checks (QRT-426)', () => {
   it('needs a cue with a word and some text, once', () => {
     expect(snippetProblem('', 'x', [])).toBe('empty');
     expect(snippetProblem('sig', '   ', [])).toBe('empty');
-    expect(snippetProblem('...', 'x', [])).toBe('say a word');
+    expect(snippetProblem('...', 'x', [])).toBe(
+      'start with a letter or number',
+    );
+    expect(snippetProblem('@home', 'x', [])).toBe(
+      'start with a letter or number',
+    );
     expect(snippetProblem('Sig', 'x', [{ say: 'sig', text: 'y' }])).toBe(
       'you already have that one',
     );

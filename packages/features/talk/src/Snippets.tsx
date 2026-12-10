@@ -29,7 +29,8 @@ export function snippetProblem(
 ): string | null {
   const cue = cueOf(say);
   if (!cue || !text.trim()) return 'empty';
-  if (!/[\p{L}\p{N}]/u.test(cue)) return 'say a word';
+  // A cue that opens with punctuation ("@home") could only match as a whole dictation, so it isn't accepted.
+  if (!/^[\p{L}\p{N}]/u.test(cue)) return 'start with a letter or number';
   if (existing.some((s) => cueOf(s.say).toLowerCase() === cue.toLowerCase()))
     return 'you already have that one';
   if (existing.length >= MAX_SNIPPETS) return `up to ${MAX_SNIPPETS} snippets`;
@@ -96,12 +97,13 @@ export function SnippetsSection({
       ) : null}
       {snippets.length ? (
         <PlainList label="snippets" data-testid="talk-snippet-list">
-          {snippets.map((s) => (
+          {snippets.map((s, i) => (
             <SnippetRow
-              key={s.say}
+              // By position: an older config may hold two cues that differ only in case.
+              key={i}
               say={s.say}
               text={s.text}
-              onRemove={() => onSave(snippets.filter((x) => x.say !== s.say))}
+              onRemove={() => onSave(snippets.filter((_, j) => j !== i))}
             />
           ))}
         </PlainList>

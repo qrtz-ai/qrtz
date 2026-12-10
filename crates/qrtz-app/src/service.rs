@@ -403,6 +403,46 @@ impl AppService {
         serde_json::to_value(st).map_err(|_| AppError::new(ErrorCode::Internal, "parakeet ultra state"))
     }
 
+    /// QRT-426: `talk:set-snippets`, flow's saved cues and texts. The whole list is validated here (the same limits as
+    /// the config schema: at most 100, a cue of 1-60 characters that starts with a letter or digit, a text of 1-2000;
+    /// UTF-16 units for the ones the UI counts, so it never passes here what the schema would refuse) and written to
+    /// `talk.snippets` host-side, so flow's view never needs `config:set` for it (that stays limited to its own switch,
+    /// ADR 0174). A cue that repeats an earlier one (any case, any spacing) is dropped; the saved list comes back.
+    fn set_snippets(&self, p: &Value) -> Result<Value, AppError> {
+        let bad = |m: &str| {
+            AppError::new(ErrorCode::Validation, format!("talk:set-snippets: {m}")).retryable(false)
+        };
+        let items = p
+            .get("snippets")
+            .and_then(Value::as_array)
+            .ok_or_else(|| bad("snippets must be a list"))?;
+        if items.len() > 100 {
+            return Err(bad("up to 100 snippets"));
+        }
+        let mut out: Vec<Value> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for item in items {
+            let (Some(say), Some(text)) = (item["say"].as_str(), item["text"].as_str()) else {
+                return Err(bad("each snippet needs say and text"));
+            };
+            let say = say.split_whitespace().collect::<Vec<_>>().join(" ");
+            if !(1..=60).contains(&say.encode_utf16().count())
+                || !say.chars().next().is_some_and(char::is_alphanumeric)
+            {
+                return Err(bad("a cue is 1-60 characters and starts with a letter or number"));
+            }
+            if text.trim().is_empty() || text.encode_utf16().count() > 2000 {
+                return Err(bad("the text is 1-2000 characters"));
+            }
+            if seen.insert(say.to_lowercase()) {
+                out.push(json!({"say": say, "text": text}));
+            }
+        }
+        // An array replaces (it is not merged), so this is exactly the saved list.
+        self.set_config(&json!({"talk": {"snippets": out}}))?;
+        Ok(Value::Array(out))
+    }
+
     /// ctrl do (ADR 0214) has no scheduler: runs start from `ctrl:do` only. Kept as a no-op so the shell's
     /// startup (`start_helper`, then this) doesn't change.
     pub fn start_ctrl_scheduler(self: &Arc<Self>) {}
@@ -1357,6 +1397,7 @@ impl Handler for AppService {
                 r
             }
             Some("storage") => self.storage.call(channel, payload).await,
+            Some("talk") if channel == "talk:set-snippets" => self.set_snippets(&payload),
             #[cfg(feature = "runtime")]
             Some("talk") if channel.starts_with("talk:ultra-model") => {
                 self.ultra_model_channel(channel, payload).await

@@ -572,3 +572,92 @@ async fn an_unavailable_push_key_is_shown_not_silent() {
     .await;
     a.quit().await;
 }
+
+/// QRT-426: flow's view saves snippets through its own channel (`talk:set-snippets`, `talk.write`), which writes
+/// `talk.snippets` host-side and takes effect on the next dictation. Its `config:set` is still limited to the
+/// module's own on/off switch (ADR 0174), so writing snippets (or any talk key) that way is refused. The channel keeps
+/// the schema's limits and refuses a cue that starts with punctuation.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn flow_saves_snippets_through_its_own_channel_and_not_through_config_set() {
+    let tmp = tempfile::tempdir().unwrap();
+    let a = App::launch(&tmp.path().join("snip"), Opts::default().helper(Helper::Scripted)).await;
+    a.helper_ready().await;
+
+    // The view can call it: accepted, normalised (cue spacing), the repeated cue dropped, and the list comes back.
+    let saved = a
+        .talk(
+            "talk:set-snippets",
+            json!({"snippets": [
+                {"say": "ship   cue", "text": "SAVED\nTEXT"},
+                {"say": "SHIP cue", "text": "dup"},
+            ]}),
+        )
+        .await;
+    assert_eq!(
+        saved,
+        json!([{"say": "ship cue", "text": "SAVED\nTEXT"}]),
+        "{saved}"
+    );
+    let cfg = a.call("talk", "config:get", Value::Null).await;
+    assert_eq!(cfg["talk"]["snippets"], saved, "{cfg}");
+
+    // The next dictation uses it ("... we should ship cue arts talk on friday").
+    let e = a.dictate().await;
+    assert!(e["text"].as_str().unwrap().contains("SAVED\nTEXT"), "{e}");
+    assert!(!e["text"].as_str().unwrap().contains("ship cue"), "{e}");
+
+    // config:set from the view stays limited to its own switch: snippets, or any other talk key, are refused.
+    for patch in [
+        json!({"talk": {"snippets": [{"say": "x", "text": "y"}]}}),
+        json!({"talk": {"showPill": false}}),
+    ] {
+        let r = a.raw("talk", "config:set", json!({"patch": patch})).await;
+        assert_eq!(r["ok"], false, "{r}");
+        assert!(
+            r["error"]["message"]
+                .as_str()
+                .unwrap_or("")
+                .contains("can only switch"),
+            "{r}"
+        );
+    }
+    assert_eq!(
+        a.call("talk", "config:get", Value::Null).await["talk"]["snippets"],
+        saved
+    );
+
+    // The same limits as the config schema, enforced by the host.
+    let too_many: Vec<Value> = (0..101)
+        .map(|i| json!({"say": format!("cue {i}"), "text": "t"}))
+        .collect();
+    for bad in [
+        json!({"snippets": too_many}),
+        json!({"snippets": [{"say": "", "text": "t"}]}),
+        json!({"snippets": [{"say": "x".repeat(61), "text": "t"}]}),
+        json!({"snippets": [{"say": "ok", "text": ""}]}),
+        json!({"snippets": [{"say": "ok", "text": "x".repeat(2001)}]}),
+        json!({"snippets": [{"say": "@home", "text": "t"}]}),
+        json!({"snippets": [{"say": " leading space", "text": "t"}]}),
+        json!({"snippets": "no"}),
+    ] {
+        let r = a.raw("talk", "talk:set-snippets", bad.clone()).await;
+        assert_eq!(
+            r["ok"],
+            false,
+            "{}: {r}",
+            bad.to_string().chars().take(80).collect::<String>()
+        );
+    }
+    assert_eq!(
+        a.call("talk", "config:get", Value::Null).await["talk"]["snippets"],
+        saved
+    );
+
+    // A view without talk.write can't call it.
+    let r = a
+        .raw("gallery", "talk:set-snippets", json!({"snippets": []}))
+        .await;
+    assert_eq!(r["ok"], false, "{r}");
+    assert_eq!(r["error"]["code"], "E_FORBIDDEN", "{r}");
+    a.quit().await;
+}

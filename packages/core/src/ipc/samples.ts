@@ -764,6 +764,12 @@ export const ipcSamples: { [C in IpcChannel]: ChannelSample<C> } = {
     request: { entries: [{ term: 'qrtz', aliases: ['quartz'] }] },
     response: [{ term: 'qrtz', aliases: ['quartz'] }],
   },
+  'talk:set-snippets': {
+    request: {
+      snippets: [{ say: 'my calendar link', text: 'https://cal.com/jared' }],
+    },
+    response: [{ say: 'my calendar link', text: 'https://cal.com/jared' }],
+  },
   'log:write': {
     request: { level: 'error', scope: 'player', message: 'media error 4' },
     response: { accepted: true },
