@@ -1,4 +1,4 @@
-import type { TalkEntry } from '@qrtz/core';
+import { pushKeyLabel, toggleKeyLabel, type TalkEntry } from '@qrtz/core';
 
 /** `elevenlabs` only appears in history from before the cloud engine was removed (ADR 0076). */
 const ENGINE: Record<TalkEntry['engine'], string> = {
@@ -216,4 +216,30 @@ export function parseTerm(
       .map((s) => s.trim())
       .filter(Boolean),
   };
+}
+
+/**
+ * QRT-404: how to start a dictation with your own keys, not a hard-coded "fn": "hold right ⌥ to talk in any app, or
+ * press ⌘⇧ space". When neither key is set, it says where to set one.
+ */
+export function startHint(talk: {
+  pushKey?: string;
+  toggleHotkey?: string;
+}): string {
+  const hold = pushKeyLabel(talk.pushKey);
+  const toggle = toggleKeyLabel(talk.toggleHotkey);
+  if (hold && toggle)
+    return `hold ${hold} to talk in any app, or press ${toggle}`;
+  if (hold) return `hold ${hold} to talk in any app`;
+  if (toggle) return `press ${toggle} to start and stop talking in any app`;
+  return "no talk key is set: pick one in flow's settings";
+}
+
+/** QRT-404: the dictate words for "flow is off" ("dictate with right ⌘"), falling back to plain "dictate". */
+export function dictateWith(talk: {
+  pushKey?: string;
+  toggleHotkey?: string;
+}): string {
+  const key = pushKeyLabel(talk.pushKey) ?? toggleKeyLabel(talk.toggleHotkey);
+  return key ? `dictate with ${key}` : 'dictate';
 }
