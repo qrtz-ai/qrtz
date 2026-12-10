@@ -224,6 +224,7 @@ export function createMockBridge(
   const theme = params.get('theme');
   if (theme === 'light' || theme === 'dark' || theme === 'system')
     config = applyConfigPatch(config, { theme });
+  let dictionary: { term: string; aliases: string[] }[] = [];
   const SPEECH_BYTES = 412_000_000;
   const speechMissing = params.get('mockSpeech') === 'missing';
   let speech = {
@@ -914,7 +915,12 @@ export function createMockBridge(
         latency: { insertedMs: 280 },
       },
     ],
-    'talk:dictionary': () => [],
+    'talk:dictionary': () => dictionary,
+    // QRT-433: like the host, keep the whole list, so the dictionary (and fix a word) can be tried on the mock.
+    'talk:set-dictionary': ({ entries }) => {
+      dictionary = entries;
+      return dictionary;
+    },
     // QRT-426: like the host, save the whole list into talk.snippets and say so.
     'talk:set-snippets': ({ snippets }) => {
       config = applyConfigPatch(config, { talk: { snippets } });
