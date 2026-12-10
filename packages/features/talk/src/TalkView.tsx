@@ -12,6 +12,7 @@ import {
   TalkHistoryRow,
   TermList,
   Text,
+  TextArea,
   useToast,
   useUserError,
   ErrorCallout,
@@ -32,7 +33,15 @@ import {
   loadConfig,
   type Config,
 } from '@qrtz/core';
-import { entryMeta, parseTerm } from './format';
+import {
+  entryMeta,
+  importSummary,
+  importTerms,
+  matchesSearch,
+  parseTerm,
+  statsLine,
+  todayStats,
+} from './format';
 import TalkSettings from './TalkSettings';
 import { SnippetsSection, type Snippet } from './Snippets';
 
@@ -146,6 +155,29 @@ function TalkOn({
   const [history, setHistory] = useState<TalkEntry[]>([]);
   const [dict, setDict] = useState<DictionaryEntry[]>([]);
   const [draft, setDraft] = useState('');
+  // QRT-405: paste a whole list (from another dictation app, or a notes file) instead of one word at a time.
+  const [importing, setImporting] = useState(false);
+  const [pasted, setPasted] = useState('');
+  const preview = pasted.trim() ? importTerms(pasted, dict) : null;
+  const applyImport = () => {
+    if (!preview || (!preview.added && !preview.updated)) return;
+    const n = preview.added + preview.updated;
+    void qrtz
+      .invoke('talk:set-dictionary', { entries: preview.entries })
+      .then((saved) => {
+        setDict(saved);
+        setPasted('');
+        setImporting(false);
+        toast(
+          `added ${n} ${n === 1 ? 'word' : 'words'} to the dictionary`,
+          'success',
+        );
+      }, failed('import those words'));
+  };
+  // QRT-394: search the history, and today's words / speed / time saved over it.
+  const [query, setQuery] = useState('');
+  const shown = history.filter((e) => matchesSearch(e, query));
+  const today = todayStats(history);
 
   useEffect(() => {
     void qrtz.invoke('talk:dictionary').then(setDict, () => {});
@@ -192,10 +224,27 @@ function TalkOn({
         data-testid="echo-offer"
         testIds={{ download: 'echo-download', retry: 'echo-download' }}
       >
-        <SettingsSection title="history" data-testid="talk-history">
+        <SettingsSection
+          title="history"
+          description={today ? statsLine(today) : undefined}
+          data-testid="talk-history"
+        >
           {history.length ? (
+            <Input
+              type="search"
+              aria-label="search history"
+              placeholder="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              data-testid="talk-history-search"
+            />
+          ) : null}
+          {history.length && !shown.length ? (
+            <EmptyState title="no dictations match" />
+          ) : null}
+          {shown.length ? (
             <PlainList label="dictation history">
-              {history.map((e) => (
+              {shown.map((e) => (
                 <TalkHistoryRow
                   key={e.id}
                   text={e.text}
@@ -217,9 +266,8 @@ function TalkOn({
                 />
               ))}
             </PlainList>
-          ) : (
-            <EmptyState title="nothing dictated yet" />
-          )}
+          ) : null}
+          {history.length ? null : <EmptyState title="nothing dictated yet" />}
         </SettingsSection>
         <SnippetsSection snippets={snippets} onSave={onSaveSnippets} />
         <SettingsSection title="dictionary" data-testid="talk-dictionary">
@@ -240,7 +288,45 @@ function TalkOn({
             >
               add
             </Button>
+            <Button
+              variant="ghost"
+              type="button"
+              onClick={() => setImporting((v) => !v)}
+              data-testid="talk-term-import"
+            >
+              {importing ? 'cancel' : 'import a list'}
+            </Button>
           </Stack>
+          {importing ? (
+            <Stack gap={2} data-testid="talk-import">
+              <TextArea
+                aria-label="paste words"
+                placeholder={
+                  'paste your words, one per line:\nqrtz = cue arts\ncue arts -> qrtz\nparakeet'
+                }
+                value={pasted}
+                rows={6}
+                onChange={(e) => setPasted(e.target.value)}
+                data-testid="talk-import-text"
+              />
+              <Stack dir="row" gap={2} align="center" justify="between">
+                <Text variant="caption" muted data-testid="talk-import-summary">
+                  {preview
+                    ? importSummary(preview)
+                    : 'written = heard, heard -> written, or plain words'}
+                </Text>
+                <Button
+                  variant="secondary"
+                  type="button"
+                  disabled={!preview || (!preview.added && !preview.updated)}
+                  onClick={applyImport}
+                  data-testid="talk-import-apply"
+                >
+                  add to dictionary
+                </Button>
+              </Stack>
+            </Stack>
+          ) : null}
           {dict.length ? (
             <TermList>
               {dict.map((d) => (
