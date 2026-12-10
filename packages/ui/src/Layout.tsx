@@ -775,7 +775,9 @@ export function SettingRow({
       <span
         style={{
           minWidth: 0,
-          flex: '1 1 auto',
+          // Basis 0: a long description wraps instead of squeezing the control column (QRT-433), so every
+          // select in a section is the same width.
+          flex: '1 1 0',
           display: 'grid',
           gap: tokens.space[0.5],
         }}
