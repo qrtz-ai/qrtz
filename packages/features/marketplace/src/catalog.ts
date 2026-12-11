@@ -25,7 +25,7 @@ export interface ExtensionInfo {
 const KNOWN: Record<ModuleId, Omit<ExtensionInfo, 'view'>> = {
   echo: {
     description:
-      'dictation anywhere. hold fn, talk, and it types for you, on this mac.',
+      'dictation anywhere. hold a key, talk, and it types for you, on this mac.',
     icon: 'mic',
   },
   nano: {

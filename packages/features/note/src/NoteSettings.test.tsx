@@ -21,7 +21,7 @@ describe("nano's own settings (ADR 0146 M1.4)", () => {
           return {
             note: { autoRecord: false, retainAudioDays: 0 },
             speech: { speakerMode: 'fast' },
-            privacy: { excludedApps: ['slack'], pauseHotkey: 'X' },
+            privacy: { excludedApps: ['slack'], pauseHotkey: 'Alt+Shift+P' },
           };
         if (channel === 'module:set-settings') {
           sets.push(req);
@@ -63,6 +63,25 @@ describe("nano's own settings (ADR 0146 M1.4)", () => {
       { patch: { note: { autoRecord: true } } },
       { patch: { speech: { speakerMode: 'accurate' } } },
     ]);
+    // QRT-440: the pause shortcut is a key recorder showing symbols, not the raw accelerator.
+    const pause = q<HTMLInputElement>('pause-hotkey')!;
+    expect(pause.value).not.toContain('+');
+    await act(async () => pause.focus());
+    await act(async () => {
+      pause.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: 'k',
+          code: 'KeyK',
+          ctrlKey: true,
+          altKey: true,
+        }),
+      );
+    });
+    expect(sets.at(-1)).toEqual({
+      patch: { privacy: { pauseHotkey: 'Control+Alt+K' } },
+    });
     root.unmount();
   });
 });

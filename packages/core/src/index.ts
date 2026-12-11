@@ -43,3 +43,4 @@ export * from './snap';
 export * from './dash';
 export * from './pill-motion';
 export * from './onboarding';
+export * from './shortcut';

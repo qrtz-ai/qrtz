@@ -126,7 +126,7 @@ export function SpeechModelSettings({
   return (
     <SettingsSection title="speech model" data-testid="talk-settings-model">
       <SettingRow
-        label="speech model"
+        label="transcribe with"
         description={speechModelNote(choice, model)}
         descriptionTestId="talk-speech-model-note"
         descriptionRole="status"

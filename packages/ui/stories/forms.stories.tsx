@@ -9,6 +9,7 @@ import {
   Menu,
   Modal,
   Select,
+  ShortcutRecorder,
   Switch,
   Tabs,
   KeepAlive,
@@ -25,6 +26,7 @@ type S = StoryObj;
 
 function InputsDemo() {
   const [on, setOn] = useState(true);
+  const [keys, setKeys] = useState<string | undefined>(undefined);
   return (
     <Width w={560}>
       <div style={{ display: 'grid', gap: 16 }}>
@@ -43,6 +45,22 @@ function InputsDemo() {
         <Field label="textarea">
           <TextArea placeholder="notes" />
         </Field>
+        <Field label="shortcut recorder">
+          <ShortcutRecorder
+            label="shortcut"
+            value={keys}
+            fallback="Alt+Space"
+            onChange={setKeys}
+            format={(a) =>
+              a ? a.replace('Alt+', '⌥ ').replace('Space', 'space') : null
+            }
+            parse={(e) =>
+              e.altKey && e.code === 'Space'
+                ? { accelerator: 'Alt+Space' }
+                : { reason: 'try ⌥ space' }
+            }
+          />
+        </Field>
         <Field label="switch">
           <Switch
             checked={on}
@@ -56,7 +74,7 @@ function InputsDemo() {
   );
 }
 export const Inputs: S = {
-  name: 'field, input, select, textarea, switch',
+  name: 'field, input, select, textarea, shortcut recorder, switch',
   render: () => <InputsDemo />,
 };
 

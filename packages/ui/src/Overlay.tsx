@@ -297,7 +297,14 @@ export function Switch({
             width: tokens.size.switch.thumb,
             height: tokens.size.switch.thumb,
             borderRadius: tokens.radius.md,
-            background: checked ? t.color.primaryText : t.color.text,
+            // QRT-440: an off thumb is always the light one (white with a hairline shadow in light, like
+            // shadcn and iOS), never a dark knob on a light track.
+            background: checked
+              ? t.color.primaryText
+              : t.mode === 'light'
+                ? t.color.bg
+                : t.color.text,
+            boxShadow: t.shadow.card,
             transition: `left ${t.motion.fast} ${t.motion.easeOut}`,
           }}
         />
