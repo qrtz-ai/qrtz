@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: set flow's toggle shortcut by pressing it. Click the toggle shortcut in flow's opts and press the keys; flow shows them as symbols (for example ⌃⌥ space) and saves them, so there is no accelerator text to type. A press that wouldn't work says why and keeps listening (hold ⌃, ⌥ or ⌘ with it; ⌘ space and ⌘ tab belong to macOS), esc cancels, ⌫ clears the shortcut, and a changed shortcut has a reset back to ⇧⌘ space.
+
 ## 0.4.15 (2026-12-10)
 
 - Fix: buttons and icon buttons react when you point at and press them (a quiet fill, a small press), in dark and light. flow's history rows light up under the pointer since a click copies them, opts rows line their selects up in one column, and a snippet's problem (you already have that one) sits right under its inputs.
