@@ -14,12 +14,12 @@ That puts a second step on the key-up-to-text path, but ADR 0182's budget test (
 
 Measured on the box (release build, 495-word budget dictation, median of 41 runs):
 
-| Chain                                            | Before (`0a672f48`) | After (`44c3ddba`) |
-| ------------------------------------------------ | ------------------- | ------------------ |
-| cleanup alone                                    | 0.56 ms             | 0.56 ms (same)     |
-| cleanup + 100 near-miss cues (worst case)        | 1.90–1.94 ms        | 1.22 ms            |
-| cleanup + 100 cues, three firing all through     | 1.86 ms             | 1.22 ms            |
-| snippets alone, 100 ordinary cues ("my link N")  | ~1.0 ms             | 0.16 ms            |
+| Chain                                           | Before (`0a672f48`) | After (`44c3ddba`) |
+| ----------------------------------------------- | ------------------- | ------------------ |
+| cleanup alone                                   | 0.56 ms             | 0.56 ms (same)     |
+| cleanup + 100 near-miss cues (worst case)       | 1.90–1.94 ms        | 1.22 ms            |
+| cleanup + 100 cues, three firing all through    | 1.86 ms             | 1.22 ms            |
+| snippets alone, 100 ordinary cues ("my link N") | ~1.0 ms             | 0.16 ms            |
 
 Before, a user with the maximum 100 snippets used ~95 % of the 2 ms budget on a long dictation, and on a busy
 machine single runs went over (max 2.6–5.0 ms).

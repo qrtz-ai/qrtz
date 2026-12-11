@@ -3799,11 +3799,11 @@ spaces/ellipsis stays refused.
 QRT-426 put `expand_snippets` after cleanup on release. The budget now covers the whole chain
 (`tests/snippets_budget.rs`), and cues are tried by first letter (byte-identical output).
 
-| Run (release, 495 words, median of 41)       | Before   | After   |
-| -------------------------------------------- | -------- | ------- |
-| cleanup alone                                | 0.56 ms  | 0.56 ms |
-| cleanup + 100 near-miss cues (worst case)    | ~1.92 ms | 1.22 ms |
-| 100 ordinary cues alone                      | ~1.0 ms  | 0.16 ms |
+| Run (release, 495 words, median of 41)    | Before   | After   |
+| ----------------------------------------- | -------- | ------- |
+| cleanup alone                             | 0.56 ms  | 0.56 ms |
+| cleanup + 100 near-miss cues (worst case) | ~1.92 ms | 1.22 ms |
+| 100 ordinary cues alone                   | ~1.0 ms  | 0.16 ms |
 
 - **Polish:** unchanged, 377 / 380 exact, edit distance 39, regressions 0, keep 0 / 689.
 - **Path review:** capture, VAD / segmenting, model config, drain / final pass, insert unchanged since cycle 154,
@@ -3815,4 +3815,3 @@ QRT-426 put `expand_snippets` after cleanup on release. The budget now covers th
 1. `git pull` (main at or after `44c3ddba`), build and run as usual.
 2. In flow's page add a snippet (say "my link", text any URL). Hold fn, say "here is my link for the call"; the URL
    goes in place of "my link", nothing else changes. Dictation without a cue types exactly as before.
-
