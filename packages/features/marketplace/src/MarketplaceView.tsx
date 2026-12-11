@@ -629,7 +629,13 @@ export default function MarketplaceView() {
     const info = infoFor(name);
     const r = installedRow(name, rows);
     const deps = r ? lockedDependencies(r, rows) : [];
-    const st = rowStatus(name, installed);
+    const meta = r
+      ? `v${r.version} · ${formatBytes(r.sizeBytes + deps.reduce((n, d) => n + d.sizeBytes, 0))}`
+      : metaLine(name, entryOf(name), appVersion);
+    const status = rowStatus(name, installed);
+    // QRT-440: a bundled app whose meta already says "built in" doesn't repeat it as the status.
+    const st =
+      status?.text === 'built in' && meta.endsWith('built in') ? null : status;
     return (
       <AppRow
         key={name}
@@ -637,11 +643,7 @@ export default function MarketplaceView() {
         label={appLabel(name)}
         icon={info.icon}
         description={info.description}
-        meta={
-          r
-            ? `v${r.version} · ${formatBytes(r.sizeBytes + deps.reduce((n, d) => n + d.sizeBytes, 0))}`
-            : metaLine(name, entryOf(name), appVersion)
-        }
+        meta={meta}
         status={st?.text ?? null}
         statusTone={st?.tone ?? 'muted'}
         action={rowAction(name, installed)}
