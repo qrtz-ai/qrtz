@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.15 (2026-12-10)
+
 - Fix: buttons and icon buttons react when you point at and press them (a quiet fill, a small press), in dark and light. flow's history rows light up under the pointer since a click copies them, opts rows line their selects up in one column, and a snippet's problem (you already have that one) sits right under its inputs.
 - Fix: flow's page says how to start with the keys you actually set (for example hold right ⌘ to talk in any app, or press your toggle shortcut) instead of always saying fn, and says where to set one if none is set.
 - Feature: fix a misheard word right from flow's history. Right-click a dictation › fix a word, type what you said (select the wrong word first and it's filled in), and flow shows the dictation corrected; teach flow adds it to the dictionary so every dictation after gets it right. On the device, no list to edit by hand.
