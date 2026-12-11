@@ -5,11 +5,16 @@ import {
   Select,
   SettingRow,
   SettingsSection,
+  ShortcutRecorder,
   Switch,
   Text,
   userError,
 } from '@qrtz/ui';
-import { SUMMARY_TEMPLATES } from '@qrtz/core';
+import {
+  acceleratorFromKey,
+  SUMMARY_TEMPLATES,
+  toggleKeyLabel,
+} from '@qrtz/core';
 import { useModuleSettings } from '@qrtz/core/react';
 import { CalendarSettings } from './Calendar';
 
@@ -131,16 +136,17 @@ export default function NoteSettings() {
             }
           />
         </Field>
-        <Field label="pause shortcut">
-          <Input
-            key={privacy.pauseHotkey ?? ''}
-            defaultValue={privacy.pauseHotkey ?? 'CommandOrControl+Shift+P'}
+        <SettingRow label="pause shortcut">
+          <ShortcutRecorder
+            label="pause shortcut"
+            value={privacy.pauseHotkey}
+            fallback="CommandOrControl+Shift+P"
+            onChange={(v) => void patch('privacy', { pauseHotkey: v })}
+            format={toggleKeyLabel}
+            parse={(e) => acceleratorFromKey(e, 'nano')}
             data-testid="pause-hotkey"
-            onBlur={(e) =>
-              void patch('privacy', { pauseHotkey: e.target.value.trim() })
-            }
           />
-        </Field>
+        </SettingRow>
       </SettingsSection>
       <CalendarSettings patch={setNote} />
       <SettingsSection title="speakers" data-testid="note-settings-speakers">
