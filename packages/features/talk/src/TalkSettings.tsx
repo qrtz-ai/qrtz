@@ -50,7 +50,7 @@ export default function TalkSettings() {
         />
       ) : null}
       <SettingsSection title="dictation" data-testid="talk-settings-dictation">
-        {toggle('dictation', 'talk-enabled', talk.enabled, true, (v) =>
+        {toggle('dictate in any app', 'talk-enabled', talk.enabled, true, (v) =>
           set({ enabled: v }),
         )}
         <SettingRow label="hold to dictate">
