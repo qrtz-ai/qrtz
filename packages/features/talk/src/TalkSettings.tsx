@@ -1,12 +1,6 @@
-import {
-  Callout,
-  Input,
-  Select,
-  SettingRow,
-  SettingsSection,
-  Switch,
-} from '@qrtz/ui';
+import { Callout, Select, SettingRow, SettingsSection, Switch } from '@qrtz/ui';
 import { useModuleSettings } from '@qrtz/core/react';
+import { ShortcutRecorder } from './ShortcutRecorder';
 import { PillDevOpts } from './PillDevOpts';
 import { SpeechModelSettings } from './SpeechModelSettings';
 
@@ -82,11 +76,11 @@ export default function TalkSettings() {
             )
           : null}
         <SettingRow label="toggle shortcut">
-          <Input
-            key={talk.toggleHotkey ?? ''}
-            defaultValue={talk.toggleHotkey ?? 'CommandOrControl+Shift+Space'}
+          <ShortcutRecorder
+            value={talk.toggleHotkey}
+            fallback="CommandOrControl+Shift+Space"
+            onChange={(v) => set({ toggleHotkey: v })}
             data-testid="talk-toggle-hotkey"
-            onBlur={(e) => set({ toggleHotkey: e.target.value.trim() })}
           />
         </SettingRow>
         {toggle('warm mic', 'talk-warm-mic', talk.warmMic, false, (v) =>
