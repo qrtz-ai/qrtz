@@ -104,6 +104,15 @@ fn cue_at(text: &str, at: usize, cue: &[String]) -> Option<usize> {
     Some(end)
 }
 
+/// A character's lowercase form (at most three characters) as a fixed key, padded with NUL.
+fn lower_key(c: char) -> [char; 3] {
+    let mut k = ['\0'; 3];
+    for (slot, l) in k.iter_mut().zip(c.to_lowercase()) {
+        *slot = l;
+    }
+    k
+}
+
 /// The dictation with every cue replaced by its saved text (see the module doc).
 pub fn expand_snippets(text: &str, snippets: &[Snippet]) -> String {
     if snippets.is_empty() || text.is_empty() {
@@ -126,6 +135,14 @@ pub fn expand_snippets(text: &str, snippets: &[Snippet]) -> String {
             return (*saved).to_owned();
         }
     }
+    // ADR 0262: the cues by their first character, lowercased (`word_at` compares a character's whole lowercase
+    // form, so this is the same test it makes first). Each bucket keeps the longest-first order.
+    let mut first: std::collections::HashMap<[char; 3], Vec<usize>> = std::collections::HashMap::new();
+    for (i, (cue, _)) in cues.iter().enumerate() {
+        if let Some(c) = cue[0].chars().next() {
+            first.entry(lower_key(c)).or_default().push(i);
+        }
+    }
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
     let mut at = 0;
@@ -133,10 +150,13 @@ pub fn expand_snippets(text: &str, snippets: &[Snippet]) -> String {
     while at < text.len() {
         let c = text[at..].chars().next().unwrap_or(' ');
         if !prev.is_some_and(is_word_char) && is_word_char(c) {
-            if let Some((end, saved)) = cues
-                .iter()
-                .find_map(|(cue, saved)| cue_at(text, at, cue).map(|e| (e, *saved)))
-            {
+            // ADR 0262: only the cues whose first letter matches this word's (a cue can match nowhere else), in the
+            // same longest-first order, so the first cue that matches is the one the full scan would pick.
+            let hit = first.get(&lower_key(c)).and_then(|idx| {
+                idx.iter()
+                    .find_map(|&i| cue_at(text, at, &cues[i].0).map(|e| (e, cues[i].1)))
+            });
+            if let Some((end, saved)) = hit {
                 out.push_str(&text[last..at]);
                 out.push_str(saved);
                 last = end;
@@ -162,6 +182,124 @@ mod tests {
             say: say.into(),
             text: text.into(),
         }
+    }
+
+    /// ADR 0262: the scan before the first-letter buckets, kept as the oracle.
+    fn expand_reference(text: &str, snippets: &[Snippet]) -> String {
+        if snippets.is_empty() || text.is_empty() {
+            return text.to_owned();
+        }
+        let mut cues: Vec<(Vec<String>, &str)> = snippets
+            .iter()
+            .map(|s| (words(&s.say), s.text.as_str()))
+            .filter(|(w, _)| !w.is_empty())
+            .collect();
+        cues.sort_by(|a, b| b.0.len().cmp(&a.0.len()));
+        let core = text
+            .trim()
+            .trim_end_matches(['.', '!', '?', ',', ';', ':'])
+            .trim_end();
+        for (cue, saved) in &cues {
+            if cue_at(core, 0, cue) == Some(core.len()) {
+                return (*saved).to_owned();
+            }
+        }
+        let mut out = String::with_capacity(text.len());
+        let (mut last, mut at, mut prev) = (0, 0, None::<char>);
+        while at < text.len() {
+            let c = text[at..].chars().next().unwrap_or(' ');
+            if !prev.is_some_and(is_word_char) && is_word_char(c) {
+                if let Some((end, saved)) = cues
+                    .iter()
+                    .find_map(|(cue, saved)| cue_at(text, at, cue).map(|e| (e, *saved)))
+                {
+                    out.push_str(&text[last..at]);
+                    out.push_str(saved);
+                    last = end;
+                    at = end;
+                    prev = text[..end].chars().next_back();
+                    continue;
+                }
+            }
+            prev = Some(c);
+            at += c.len_utf8();
+        }
+        out.push_str(&text[last..]);
+        out
+    }
+
+    /// ADR 0262: the bucketed scan gives byte-identical output to the full scan on generated dictations and cue sets
+    /// (mixed case, hyphens and commas between words, shared prefixes, non-ASCII letters whose lowercase differs).
+    #[test]
+    fn first_letter_buckets_match_the_full_scan() {
+        const WORDS: &[&str] = &[
+            "my",
+            "My",
+            "MY",
+            "link",
+            "Link",
+            "calendar",
+            "calendar-link",
+            "work",
+            "email",
+            "the",
+            "The",
+            "İstanbul",
+            "istanbul",
+            "Straße",
+            "STRASSE",
+            "Élan",
+            "élan",
+            "o'brien",
+            "O\u{2019}Brien",
+            "x",
+            "42",
+            "ship",
+            "it",
+            "it's",
+            "_tmp",
+            "über",
+            "Über",
+        ];
+        const GAPS: &[&str] = &[" ", "  ", ", ", "-", ". ", "\n", " - ", ",", "! ", "\t"];
+        let mut seed: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut next = |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % n as u64) as usize
+        };
+        let mut checked = 0;
+        for _ in 0..3000 {
+            let mut text = String::new();
+            for i in 0..(1 + next(14)) {
+                if i > 0 {
+                    text.push_str(GAPS[next(GAPS.len())]);
+                }
+                text.push_str(WORDS[next(WORDS.len())]);
+            }
+            if next(3) == 0 {
+                text.push('.');
+            }
+            let mut sn = Vec::new();
+            for j in 0..next(6) {
+                let mut say = String::new();
+                for k in 0..(1 + next(3)) {
+                    if k > 0 {
+                        say.push(' ');
+                    }
+                    say.push_str(WORDS[next(WORDS.len())]);
+                }
+                sn.push(s(&say, &format!("<{j}>")));
+            }
+            assert_eq!(
+                expand_snippets(&text, &sn),
+                expand_reference(&text, &sn),
+                "text {text:?} snippets {sn:?}"
+            );
+            checked += 1;
+        }
+        assert_eq!(checked, 3000);
     }
 
     #[test]
