@@ -1,3 +1,16 @@
+## 2026-12-11 — Echo cycle (≈9:32–10:00 AM PT, budget): snippets count against the 2 ms release budget (ADR 0262)
+
+- **Focus:** review of what changed since cycle 154: QRT-388 (Ultra model pick), QRT-426 snippets (new
+  `expand_snippets` after cleanup on release), QRT-405/394/428/404/433 (renderer, dictionary UI). Snippets were the
+  only new step on the key-up-to-text path, and ADR 0182's budget test didn't time them.
+- **Landed:** `expand_snippets` tries only cues whose first letter matches the word (same order, byte-identical
+  output; oracle test on 3000 generated cases). New `tests/snippets_budget.rs` times cleanup + 100 snippets.
+- **Latency (release, 495 words, median):** cleanup + 100 worst-case cues **1.90–1.94 → 1.22 ms**; 100 ordinary
+  cues alone **~1.0 → 0.16 ms**; cleanup alone unchanged at 0.56 ms (ceiling 2 ms).
+- **Polish:** unchanged, **377/380** exact, edit distance 39, regressions **0**, keep **0/689**.
+- **Rejected:** Aho–Corasick trie; lowering MAX_SNIPPETS; expanding snippets at segment time.
+- **SHAs:** code `44c3ddba` (QRT-436), docs (this commit).
+
 ## 2026-11-06 — Cycle 154 (≈11:26–11:50 PM PT, polish): a lowercase "than than" stutter collapses (ADR 0261)
 
 - **Focus:** polish. origin/main at `a4aef70f` (cycle 145 / ADR 0260; cycles 146–153 landed nothing). Macs offline; cached prod+dev talk history (453+445, 855 unique raws) re-scanned with the current cleanup.
