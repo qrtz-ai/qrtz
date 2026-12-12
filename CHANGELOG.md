@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.16 (2026-12-11)
+
 - Fix: nano's pause shortcut is set by pressing it, like flow's toggle shortcut, and shows as symbols (⇧⌘p) instead of CommandOrControl+Shift+P. Off switches in light mode have a white thumb instead of a black one, flow's opts say what each row does (dictate in any app, transcribe with) instead of repeating the section's name, the toggle shortcut lines up with the selects around it, and the apps page no longer says hold fn (the key is yours to pick) or built in twice.
 - Feature: set flow's toggle shortcut by pressing it. Click the toggle shortcut in flow's opts and press the keys; flow shows them as symbols (for example ⌃⌥ space) and saves them, so there is no accelerator text to type. A press that wouldn't work says why and keeps listening (hold ⌃, ⌥ or ⌘ with it; ⌘ space and ⌘ tab belong to macOS), esc cancels, ⌫ clears the shortcut, and a changed shortcut has a reset back to ⇧⌘ space.
 
