@@ -39,6 +39,9 @@ impl TalkPort for Talk {
         let v = self.0.toggle().await;
         serde_json::to_value(v).map_err(|e| AppError::new(ErrorCode::Internal, e.to_string()))
     }
+    async fn paste_last(&self) -> bool {
+        self.0.paste_last().await
+    }
     fn config_changed(&self) {
         self.0.configure()
     }

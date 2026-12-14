@@ -14676,6 +14676,7 @@
         "pushKey": "fn",
         "blockGlobeKey": true,
         "toggleHotkey": "CommandOrControl+Shift+Space",
+        "pasteLastHotkey": "Control+Command+V",
         "warmMic": false,
         "preRollMs": 300,
         "autoCleanup": true,
@@ -14909,6 +14910,11 @@
               "type": "string",
               "maxLength": 60
             },
+            "pasteLastHotkey": {
+              "default": "Control+Command+V",
+              "type": "string",
+              "maxLength": 60
+            },
             "warmMic": {
               "default": false,
               "type": "boolean"
@@ -15075,6 +15081,7 @@
             "pushKey",
             "blockGlobeKey",
             "toggleHotkey",
+            "pasteLastHotkey",
             "warmMic",
             "preRollMs",
             "autoCleanup",

@@ -3,6 +3,9 @@ use serde_json::Value;
 use std::time::Duration;
 
 pub const RECORD_TOGGLE_KEY: &str = "CommandOrControl+Shift+R";
+/// QRT-439: flow's paste-last-dictation default (`talk.pasteLastHotkey` in packages/core/src/config.ts), the same
+/// keys Wispr Flow uses for its paste last transcript.
+pub const PASTE_LAST_KEY: &str = "Control+Command+V";
 
 /// HUD is up while a session is live or finishing, if Settings → floating hud is on.
 pub fn hud_wanted(config: &Value, session: &Value) -> bool {
@@ -39,6 +42,13 @@ pub fn hotkeys(config: &Value) -> Vec<(String, &'static str)> {
         if !talk.is_empty() {
             out.push((talk.to_string(), "talk"));
         }
+        // QRT-439: paste last dictation (⌃⌘V unless changed; '' turns it off).
+        let paste = config["talk"]["pasteLastHotkey"]
+            .as_str()
+            .unwrap_or(PASTE_LAST_KEY);
+        if !paste.is_empty() {
+            out.push((paste.to_string(), "pasteLast"));
+        }
     }
     out.dedup_by(|a, b| a.0.eq_ignore_ascii_case(&b.0));
     out
@@ -71,7 +81,8 @@ mod tests {
             vec![
                 ("CommandOrControl+Shift+R".to_string(), "record"),
                 ("Alt+P".to_string(), "pause"),
-                ("Alt+Space".to_string(), "talk")
+                ("Alt+Space".to_string(), "talk"),
+                (PASTE_LAST_KEY.to_string(), "pasteLast")
             ]
         );
         let c = json!({"privacy": {"pauseHotkey": ""}, "talk": {"enabled": false, "toggleHotkey": "Alt+Space"},
@@ -83,7 +94,30 @@ mod tests {
     fn hidden_nano_binds_no_keys() {
         // QRT-375: nano held off as an experiment (experimental apps off, or a packaged build) binds nothing.
         let c = json!({"privacy": {"pauseHotkey": "Alt+P"}, "talk": {"enabled": true, "toggleHotkey": "Alt+Space"}});
-        assert_eq!(hotkeys(&c).iter().map(|h| h.1).collect::<Vec<_>>(), ["talk"]);
+        assert_eq!(
+            hotkeys(&c).iter().map(|h| h.1).collect::<Vec<_>>(),
+            ["talk", "pasteLast"]
+        );
+    }
+
+    /// QRT-439: paste last dictation is ⌃⌘V unless changed, '' turns it off, and it goes with flow.
+    #[test]
+    fn paste_last_dictation_follows_its_setting() {
+        let keys = |c: Value| {
+            hotkeys(&c)
+                .into_iter()
+                .filter(|h| h.1 == "pasteLast")
+                .map(|h| h.0)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(keys(json!({"talk": {"enabled": true}})), ["Control+Command+V"]);
+        assert_eq!(
+            keys(json!({"talk": {"enabled": true, "pasteLastHotkey": "Alt+Command+V"}})),
+            ["Alt+Command+V"]
+        );
+        assert!(keys(json!({"talk": {"enabled": true, "pasteLastHotkey": ""}})).is_empty());
+        assert!(keys(json!({"talk": {"enabled": false}})).is_empty());
+        assert!(keys(json!({"talk": {"enabled": true}, "modules": {"echo": {"enabled": false}}})).is_empty());
     }
 
     #[test]
@@ -96,7 +130,10 @@ mod tests {
         );
         let c = json!({"privacy": {"pauseHotkey": "Alt+P"}, "talk": {"enabled": true, "toggleHotkey": "Alt+Space"},
                        "modules": {"nano": {"enabled": false}}});
-        assert_eq!(hotkeys(&c).iter().map(|h| h.1).collect::<Vec<_>>(), ["talk"]);
+        assert_eq!(
+            hotkeys(&c).iter().map(|h| h.1).collect::<Vec<_>>(),
+            ["talk", "pasteLast"]
+        );
         let c =
             json!({"talk": {"enabled": true, "toggleHotkey": "Alt+Space"}, "modules": {"enabled": false}});
         assert!(hotkeys(&c).is_empty());

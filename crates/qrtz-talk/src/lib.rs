@@ -26,8 +26,8 @@ pub use qrtz_speech_types as qrtz_speech;
 pub use service::{
     nothing_heard, AsrInfo, Clipboard, Clock, HelperSink, HelperTail, IdSource, RandomIds, SystemClock,
     TalkDeps, TalkEvents, TalkService, Timeouts, INSERT_REFUSED_SECURE, MAX_SECURE_REFUSED, MSG_LATE_FINAL,
-    MSG_MIC_FAILED, MSG_NOTHING_HEARD, MSG_SECURE_FIELD, MSG_SILENT_MIC, MSG_SPEECH_MISSING,
-    SEGMENT_OVERLAP_MS,
+    MSG_MIC_FAILED, MSG_NOTHING_HEARD, MSG_NOTHING_TO_PASTE, MSG_PASTE_BUSY, MSG_PASTE_COPIED,
+    MSG_SECURE_FIELD, MSG_SILENT_MIC, MSG_SPEECH_MISSING, SEGMENT_OVERLAP_MS,
 };
 pub use speech::{HelperAsrSpeech, TalkValidator};
 pub use store::{FsIo, StoreIo};

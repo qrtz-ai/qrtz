@@ -10,16 +10,19 @@ export function ShortcutRecorder({
   value,
   fallback,
   onChange,
+  label = 'toggle shortcut',
   'data-testid': testId,
 }: {
   value: string | undefined;
   fallback: string;
   onChange: (accelerator: string) => void;
+  /** Accessible name; QRT-439 reuses the recorder for the paste last dictation shortcut. */
+  label?: string;
   'data-testid'?: string;
 }) {
   return (
     <Recorder
-      label="toggle shortcut"
+      label={label}
       value={value}
       fallback={fallback}
       onChange={onChange}

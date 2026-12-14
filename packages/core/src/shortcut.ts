@@ -30,6 +30,11 @@ const RESERVED: Record<string, string> = {
   'Command+W': '⌘ W closes windows',
   'Command+H': '⌘ H hides apps',
   'Command+M': '⌘ M minimizes windows',
+  'Command+C': '⌘ C copies in every app',
+  'Command+V': '⌘ V pastes in every app',
+  'Command+X': '⌘ X cuts in every app',
+  'Command+Z': '⌘ Z undoes in every app',
+  'Command+A': '⌘ A selects all in every app',
   'Control+Command+Space': 'the emoji picker already uses ⌃⌘ space',
   'Command+Alt+Escape': '⌥⌘ esc is Force Quit',
 };
