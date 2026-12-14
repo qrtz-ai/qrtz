@@ -87,6 +87,9 @@ export const ConfigSchema = z.object({
       blockGlobeKey: z.boolean().default(true),
       /** Press once to start, again to stop (Electron accelerator; '' = none). */
       toggleHotkey: z.string().max(60).default('CommandOrControl+Shift+Space'),
+      /** QRT-439: types your last dictation into the focused field again (a paste that missed, a field that wasn't
+       * focused). Electron/Tauri accelerator; '' = none. The same default as Wispr Flow's paste last transcript. */
+      pasteLastHotkey: z.string().max(60).default('Control+Command+V'),
       /** Keep the mic open between dictations so the first word isn't clipped (mic indicator stays on). */
       warmMic: z.boolean().default(false),
       /** Audio kept from just before the key press (warm mic only). */

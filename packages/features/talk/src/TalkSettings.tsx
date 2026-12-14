@@ -12,6 +12,7 @@ export default function TalkSettings() {
     pushKey?: string;
     blockGlobeKey?: boolean;
     toggleHotkey?: string;
+    pasteLastHotkey?: string;
     warmMic?: boolean;
     autoCleanup?: boolean;
     autoInsert?: boolean;
@@ -81,6 +82,15 @@ export default function TalkSettings() {
             fallback="CommandOrControl+Shift+Space"
             onChange={(v) => set({ toggleHotkey: v })}
             data-testid="talk-toggle-hotkey"
+          />
+        </SettingRow>
+        <SettingRow label="paste last dictation">
+          <ShortcutRecorder
+            label="paste last dictation"
+            value={talk.pasteLastHotkey}
+            fallback="Control+Command+V"
+            onChange={(v) => set({ pasteLastHotkey: v })}
+            data-testid="talk-paste-last-hotkey"
           />
         </SettingRow>
         {toggle('warm mic', 'talk-warm-mic', talk.warmMic, false, (v) =>

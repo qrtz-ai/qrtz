@@ -597,7 +597,14 @@ fn bind_hotkeys(app: &AppHandle, keys: &[(String, &'static str)]) {
     for (accel, action) in keys {
         let action = *action;
         let r = gs.on_shortcut(accel.as_str(), move |app, _sc, ev| {
-            if ev.state() != ShortcutState::Pressed {
+            // QRT-439: paste last dictation fires when the keys come back up, so the ⌃ and ⌘ held for it are
+            // released (or on their way up) before the words are typed; everything else fires on the press.
+            let fire_on = if action == "pasteLast" {
+                ShortcutState::Released
+            } else {
+                ShortcutState::Pressed
+            };
+            if ev.state() != fire_on {
                 return;
             }
             let svc = app.state::<Backend>().service.clone();
@@ -605,6 +612,10 @@ fn bind_hotkeys(app: &AppHandle, keys: &[(String, &'static str)]) {
                 let r = match action {
                     "record" => svc.runtime.toggle().await,
                     "pause" => svc.runtime.call("note:pause", json!({})).await,
+                    "pasteLast" => {
+                        svc.talk.paste_last().await;
+                        return;
+                    }
                     _ => svc.talk.toggle().await,
                 };
                 if let Err(e) = r {

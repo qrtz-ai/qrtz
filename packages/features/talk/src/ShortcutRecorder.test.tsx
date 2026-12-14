@@ -142,3 +142,60 @@ describe('the toggle shortcut recorder (QRT-393)', () => {
     t.root.unmount();
   });
 });
+
+describe('the paste last dictation shortcut (QRT-439)', () => {
+  it('refuses the keys every app uses for editing, so recording one never breaks copy and paste', () => {
+    for (const [key, code] of [
+      ['v', 'KeyV'],
+      ['c', 'KeyC'],
+      ['x', 'KeyX'],
+      ['z', 'KeyZ'],
+      ['a', 'KeyA'],
+    ])
+      expect(
+        acceleratorFromKey(press(key, code, { metaKey: true })),
+      ).toMatchObject({ reason: expect.stringContaining('in every app') });
+    // The default, ⌃⌘V, records fine.
+    expect(
+      acceleratorFromKey(press('v', 'KeyV', { metaKey: true, ctrlKey: true })),
+    ).toEqual({ accelerator: 'Control+Command+V' });
+  });
+
+  it('shows ⌃⌘v by default under its own name and records a new one', async () => {
+    const saved: string[] = [];
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () =>
+      root.render(
+        <ThemeProvider mode="light">
+          <ShortcutRecorder
+            label="paste last dictation"
+            value={undefined}
+            fallback="Control+Command+V"
+            onChange={(v) => saved.push(v)}
+            data-testid="paste"
+          />
+        </ThemeProvider>,
+      ),
+    );
+    const input = el.querySelector<HTMLInputElement>('[data-testid="paste"]')!;
+    expect(input.getAttribute('aria-label')).toBe('paste last dictation');
+    expect(input.value).toBe('⌃⌘v');
+    await act(async () => input.focus());
+    await act(async () => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          bubbles: true,
+          cancelable: true,
+          key: 'v',
+          code: 'KeyV',
+          altKey: true,
+          metaKey: true,
+        }),
+      );
+    });
+    expect(saved).toEqual(['Alt+Command+V']);
+    root.unmount();
+  });
+});

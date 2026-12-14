@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: paste your last dictation again with one shortcut, ⌃⌘V. If the words went to the wrong place or no field was focused, click where they belong and press ⌃⌘V: flow types the last dictation there the same way it types a new one (a fixed word stays fixed). Nothing is recorded and history doesn't change. Set or clear the keys in flow's opts › paste last dictation; while a dictation is still running, or before the first one, the pill says so, and if the paste can't land the words wait on the clipboard. Shortcut recorders also refuse ⌘C, ⌘V, ⌘X, ⌘Z and ⌘A, so a recorded shortcut never takes over copy and paste.
+
 ## 0.4.16 (2026-12-11)
 
 - Fix: nano's pause shortcut is set by pressing it, like flow's toggle shortcut, and shows as symbols (⇧⌘p) instead of CommandOrControl+Shift+P. Off switches in light mode have a white thumb instead of a black one, flow's opts say what each row does (dictate in any app, transcribe with) instead of repeating the section's name, the toggle shortcut lines up with the selects around it, and the apps page no longer says hold fn (the key is yours to pick) or built in twice.

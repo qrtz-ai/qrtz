@@ -131,6 +131,11 @@ pub trait TalkPort: Send + Sync {
     fn helper_status(&self, _s: &HelperStatus) {}
     /// Global dictation hotkey (push-to-talk down/up or toggle).
     async fn toggle(&self) -> Result<Value, AppError>;
+    /// QRT-439: the paste-last-dictation shortcut: type the last dictation into the focused field again. True when
+    /// it went in. The default does nothing (stubs and test rigs with no talk).
+    async fn paste_last(&self) -> bool {
+        false
+    }
     /// `config:set` happened: push `dictation.configure` (Electron
     /// `config.onChange(() => talk.configure())`).
     fn config_changed(&self) {}

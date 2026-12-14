@@ -463,6 +463,8 @@ struct Shared {
     /// N110: the push key went down while the last dictation was still finalizing. The next dictation starts the
     /// moment the view takes a start (checked in `emit_view`, under the state lock), unless the key goes up first.
     pending_press: AtomicBool,
+    /// QRT-439: a paste-last-dictation insert is in flight (a second press while it runs does nothing).
+    pasting: AtomicBool,
 }
 
 /// The service. Cheap to clone (one shared state); every method may be called from any tokio task.
@@ -486,6 +488,12 @@ pub const MSG_SPEECH_MISSING: &str = crate::speech::MSG_NOT_INSTALLED;
 pub const INSERT_REFUSED_SECURE: &str = "secure-field";
 /// ADR 0225: the pill's notice for that refusal.
 pub const MSG_SECURE_FIELD: &str = "flow won't type into password fields";
+/// QRT-439: the paste-last-dictation shortcut with no dictation to paste (none yet, or history was cleared).
+pub const MSG_NOTHING_TO_PASTE: &str = "no dictation to paste yet";
+/// QRT-439: ...pressed while a dictation is still listening, finishing or going in.
+pub const MSG_PASTE_BUSY: &str = "finish this dictation first, then paste the last one";
+/// QRT-439: ...and the insert didn't land, so the words wait on the clipboard.
+pub const MSG_PASTE_COPIED: &str = "couldn't paste here, so your last dictation is on the clipboard";
 /// N202 (ADR 0227): `error{dictation.mic, reason: "failed"}`: permission is granted but the mic wouldn't open.
 pub const MSG_MIC_FAILED: &str = "the microphone couldn't start";
 pub const MSG_CTRL_CUT_SHORT: &str = "didn't catch it all, so ctrl didn't run it. try again";
@@ -557,6 +565,7 @@ impl TalkService {
                 secure_refused: VecDeque::new(),
             }),
             pending_press: AtomicBool::new(false),
+            pasting: AtomicBool::new(false),
         }))
     }
 
@@ -690,6 +699,67 @@ impl TalkService {
                 format!("no talk handler for {channel}"),
             )),
         }
+    }
+
+    /// QRT-439: the words the paste-last-dictation shortcut puts back: the newest history entry (so a fixed word or
+    /// a deleted or cleared history is respected), or, with history off, the last dictation this run kept in view.
+    /// Never a password-field refusal (those are never kept). None when there is nothing with words.
+    pub fn last_dictation_text(&self) -> Option<String> {
+        let save_history = TalkConfig::from_app_config(&(self.deps().config)()).save_history;
+        let g = self.lock();
+        let text = if save_history {
+            g.store.history.first().map(|e| e.text.clone())
+        } else {
+            g.view.last.as_ref().map(|e| e.text.clone())
+        };
+        text.filter(|t| !t.trim().is_empty())
+    }
+
+    /// QRT-439: the paste-last-dictation shortcut. Types the last dictation into the focused field again, the same
+    /// way a dictation goes in (`insert.text`, one trailing space, the clipboard put back), so a paste that went to
+    /// the wrong place, or a field that wasn't focused, is one keystroke to fix. Nothing is recorded and history
+    /// doesn't change. Says so on the pill when there is nothing to paste or a dictation is still running; a paste
+    /// that doesn't land leaves the words on the clipboard; a password field refuses as for any dictation.
+    /// Returns whether the words went in.
+    pub async fn paste_last(&self) -> bool {
+        if self.state().active() {
+            self.pill_flash("info", MSG_PASTE_BUSY);
+            return false;
+        }
+        let Some(text) = self.last_dictation_text() else {
+            self.pill_flash("info", MSG_NOTHING_TO_PASTE);
+            return false;
+        };
+        if self.0.pasting.swap(true, Ordering::SeqCst) {
+            return false;
+        }
+        let cfg = TalkConfig::from_app_config(&(self.deps().config)());
+        // Its own id space, so a late `insert.result` can never be taken for a dictation's.
+        let id = format!("paste-{}", self.deps().ids.next_id());
+        let key = format!("insert:{id}");
+        let rx = Self::waiter(&mut self.lock(), key.clone());
+        let pasted = with_trailing_space(&text);
+        let sent = self.send(json!({"type": "insert.text", "id": id, "text": pasted, "restoreClipboard": cfg.restore_clipboard}));
+        let r = if sent {
+            self.wait(key, rx, self.deps().timeouts.insert).await
+        } else {
+            self.lock().waiters.remove(&key);
+            None
+        };
+        self.0.pasting.store(false, Ordering::SeqCst);
+        let ok = r.as_ref().map(|m| m["ok"] == true).unwrap_or(false);
+        tracing::info!(ok, chars = text.chars().count(), "talk: paste last dictation");
+        if ok {
+            return true;
+        }
+        if r.as_ref().and_then(|m| m["error"].as_str()) == Some(INSERT_REFUSED_SECURE) {
+            self.pill_flash("info", MSG_SECURE_FIELD);
+        } else {
+            // Never lose the words: they wait on the clipboard to paste by hand.
+            self.deps().clipboard.write(&pasted);
+            self.pill_flash("info", MSG_PASTE_COPIED);
+        }
+        false
     }
 
     /// Toggle hotkey: listening → stop, otherwise start.
