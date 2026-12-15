@@ -98,7 +98,7 @@ export function SnapSetup({
               onClick={onNow}
               data-testid="setup-snap-now"
             >
-              now
+              set up snap
             </Button>
           ) : undefined
         }
