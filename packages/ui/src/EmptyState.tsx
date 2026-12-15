@@ -8,10 +8,14 @@ export function EmptyState({
   title,
   action,
   icon,
+  fill,
 }: {
   title: string;
   action?: ReactNode;
   icon?: IconName;
+  /** A detail pane with nothing selected: centre it in the pane's height (about half the window), like Mail's
+   * "no message selected", instead of near the pane's top. */
+  fill?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -23,6 +27,7 @@ export function EmptyState({
         textAlign: 'center',
         gap: t.space[3],
         padding: t.space[12],
+        ...(fill ? { minHeight: '50vh', alignContent: 'center' } : null),
       }}
     >
       {icon ? <Icon name={icon} size="xl" tone="muted" /> : null}
