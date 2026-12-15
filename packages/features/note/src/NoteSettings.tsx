@@ -1,6 +1,5 @@
 import {
   ErrorCallout,
-  Field,
   Input,
   Select,
   SettingRow,
@@ -120,7 +119,7 @@ export default function NoteSettings() {
             </Select>
           </SettingRow>
         ) : null}
-        <Field label="never record in">
+        <SettingRow label="never record in">
           <Input
             key={(privacy.excludedApps ?? []).join(',')}
             defaultValue={(privacy.excludedApps ?? []).join(', ')}
@@ -135,7 +134,7 @@ export default function NoteSettings() {
               })
             }
           />
-        </Field>
+        </SettingRow>
         <SettingRow label="pause shortcut">
           <ShortcutRecorder
             label="pause shortcut"
