@@ -10,8 +10,8 @@ export default function CtrlSettings() {
   return (
     <Stack gap={3} align="start">
       <ModuleSettingsEmpty>
-        ctrl has no opts of its own yet. you can turn it off in qrtz, where its
-        accessibility access is one click: allow, then switch on qrtz.
+        ctrl has no opts yet. turn it off, or give it accessibility access, in
+        qrtz.
       </ModuleSettingsEmpty>
       <Button
         size="sm"
@@ -20,7 +20,7 @@ export default function CtrlSettings() {
         onClick={() => requestNavigate({ app: 'qrtz', item: 'ctrl' })}
         data-testid="ctrl-open-in-qrtz"
       >
-        ctrl in qrtz
+        open in qrtz
       </Button>
     </Stack>
   );
