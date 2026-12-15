@@ -1,0 +1,10 @@
+<!--
+  The app's own root fills the window (tokens: html, body, #root height 100%). Storybook renders into
+  #storybook-root, which has no height, so the page stories' app frame (sidebar, scroll root) ended where the
+  content did and long pages were cut off. Give it the window's height, as the app has.
+-->
+<style>
+  #storybook-root {
+    height: 100vh;
+  }
+</style>

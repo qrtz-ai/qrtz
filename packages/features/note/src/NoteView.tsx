@@ -11,6 +11,7 @@ import {
   SplitView,
   Spinner,
   Stack,
+  Text,
   useToast,
   SpeechRequired,
   ModuleSettingsModal,
@@ -237,7 +238,9 @@ export default function NoteView() {
               <Stack as="ul" gap={0} scroll grow aria-label="meetings">
                 {visible.length === 0 ? (
                   <Stack as="li">
-                    <EmptyState title={query ? 'no matches' : 'no meetings'} />
+                    <Text variant="caption" muted data-testid="empty-state">
+                      {query ? 'no matches' : 'no meetings yet'}
+                    </Text>
                   </Stack>
                 ) : (
                   visible.map(({ meeting, hit }) => (
@@ -321,7 +324,7 @@ export default function NoteView() {
                 />
               </Suspense>
             ) : isCapturingPhase(session.phase) ? null : (
-              <EmptyState title="no meeting selected" />
+              <EmptyState title="no meeting selected" icon="edit" fill />
             )}
           </Stack>
         </SplitView>
