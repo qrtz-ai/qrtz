@@ -175,13 +175,16 @@ function TalkOn({
   const changed = useQrtzEvent('talk:history-changed');
   const [history, setHistory] = useState<TalkEntry[]>([]);
   const [dict, setDict] = useState<DictionaryEntry[]>([]);
+  // QRT-452: every dictionary write sends the whole list, so nothing writes until the list has loaded: an add after
+  // a failed (or unfinished) load would otherwise replace every saved word with just the new one.
+  const [dictLoaded, setDictLoaded] = useState(false);
   const [draft, setDraft] = useState('');
   // QRT-405: paste a whole list (from another dictation app, or a notes file) instead of one word at a time.
   const [importing, setImporting] = useState(false);
   const [pasted, setPasted] = useState('');
   const preview = pasted.trim() ? importTerms(pasted, dict) : null;
   const applyImport = () => {
-    if (!preview || (!preview.added && !preview.updated)) return;
+    if (!dictLoaded || !preview || (!preview.added && !preview.updated)) return;
     const n = preview.added + preview.updated;
     void qrtz
       .invoke('talk:set-dictionary', { entries: preview.entries })
@@ -216,9 +219,9 @@ function TalkOn({
     fixing && fixEntry
       ? teachFix(fixEntry.text, fixing.heard, fixing.written, dict)
       : null;
-  const fixReady = !!fixResult && !('reason' in fixResult);
+  const fixReady = dictLoaded && !!fixResult && !('reason' in fixResult);
   const applyFix = () => {
-    if (!fixing || !fixResult || 'reason' in fixResult) return;
+    if (!fixReady || !fixing || !fixResult || 'reason' in fixResult) return;
     const written = fixing.written.trim().replace(/\s+/g, ' ');
     const done = () => {
       setFixing(null);
@@ -234,19 +237,24 @@ function TalkOn({
   };
 
   useEffect(() => {
-    void qrtz.invoke('talk:dictionary').then(setDict, () => {});
+    void qrtz.invoke('talk:dictionary').then((d) => {
+      setDict(d);
+      setDictLoaded(true);
+    }, failed('load the dictionary'));
   }, [qrtz]);
   useEffect(() => {
     void qrtz.invoke('talk:history').then(setHistory, () => {});
   }, [qrtz, changed]);
 
-  const saveDict = (next: DictionaryEntry[]) =>
+  const saveDict = (next: DictionaryEntry[]) => {
+    if (!dictLoaded) return;
     void qrtz
       .invoke('talk:set-dictionary', { entries: next })
       .then(setDict, failed('save the dictionary'));
+  };
   const addTerm = () => {
     const t = parseTerm(draft);
-    if (!t) return;
+    if (!t || !dictLoaded) return;
     setDraft('');
     saveDict([...dict, t]);
   };
@@ -407,7 +415,7 @@ function TalkOn({
             <Button
               variant="secondary"
               type="submit"
-              disabled={!parseTerm(draft)}
+              disabled={!dictLoaded || !parseTerm(draft)}
               data-testid="talk-term-add"
             >
               add
@@ -442,7 +450,11 @@ function TalkOn({
                 <Button
                   variant="secondary"
                   type="button"
-                  disabled={!preview || (!preview.added && !preview.updated)}
+                  disabled={
+                    !dictLoaded ||
+                    !preview ||
+                    (!preview.added && !preview.updated)
+                  }
                   onClick={applyImport}
                   data-testid="talk-import-apply"
                 >

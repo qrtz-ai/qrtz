@@ -576,3 +576,69 @@ describe('flow history: fix a word (QRT-428)', () => {
     v.unmount();
   });
 });
+
+describe('flow dictionary never overwrites words it could not load (QRT-452)', () => {
+  const type = (input: HTMLElement, value: string) =>
+    act(async () => {
+      const set = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!;
+      set.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+  it('a failed load says so and nothing can save over the dictionary', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:dictionary': async () => {
+        throw new Error('nope');
+      },
+      'talk:set-dictionary': async (req) =>
+        (req as { entries: unknown[] }).entries,
+    });
+    expect(v.q('talk-error')?.textContent).toContain(
+      "couldn't load the dictionary",
+    );
+    await type(v.q('talk-term-input')!, 'Parakeet');
+    const add = v.q('talk-term-add') as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    // Submitting the form anyway (Return in the input) writes nothing and keeps what was typed.
+    await act(async () => {
+      add.closest('form')?.requestSubmit();
+    });
+    await act(async () => v.q('talk-term-import')!.click());
+    expect((v.q('talk-import-apply') as HTMLButtonElement).disabled).toBe(true);
+    await v.settle();
+    expect(v.calls.some((c) => c.channel === 'talk:set-dictionary')).toBe(
+      false,
+    );
+    expect((v.q('talk-term-input') as HTMLInputElement).value).toBe('Parakeet');
+    v.unmount();
+  });
+
+  it('once loaded, a new word is added to the saved ones', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:dictionary': async () => [{ term: 'qrtz', aliases: ['cue arts'] }],
+      'talk:set-dictionary': async (req) =>
+        (req as { entries: unknown[] }).entries,
+    });
+    await type(v.q('talk-term-input')!, 'Parakeet');
+    const add = v.q('talk-term-add') as HTMLButtonElement;
+    expect(add.disabled).toBe(false);
+    await act(async () => add.click());
+    await v.settle();
+    expect(
+      v.calls
+        .filter((c) => c.channel === 'talk:set-dictionary')
+        .map((c) => c.req),
+    ).toEqual([
+      {
+        entries: [
+          { term: 'qrtz', aliases: ['cue arts'] },
+          { term: 'Parakeet', aliases: [] },
+        ],
+      },
+    ]);
+    v.unmount();
+  });
+});
