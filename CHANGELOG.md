@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.17 (2026-12-15)
+
 - Fix: nano's page says no meeting selected in the middle of the empty detail pane, with nano's pen, and an empty list reads no meetings yet right under the controls instead of floating halfway down. nano's opts put never record in on one row like every other opt, ctrl's opts say plainly where its switch and accessibility access live (open in qrtz), and the first-run setup says set up snap instead of a bare now.
 
 ## 0.4.16 (2026-12-11)
