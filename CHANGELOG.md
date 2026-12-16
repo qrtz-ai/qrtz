@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: if flow's page can't load your dictionary, it says so (couldn't load the dictionary) and won't save over it. Before, adding a word, importing a list or teaching flow a fix after a failed load could replace every saved word with just the new one.
+
 - Feature: say an emoji. Say its name and then emoji, like "sounds good thumbs up emoji" or "fire emoji", and flow types 👍 or 🔥 in any app, the way phone dictation does. More than 350 names cover faces, hearts by color, hands, celebrations and everyday things ("crying laughing emoji" 😂, "party popper emoji" 🎉, "check mark emoji" ✅). It only happens when you say emoji, so "I'm on fire" stays words. On the device, with clean up text on; a snippet's saved text is still typed exactly as written.
 
 ## 0.4.17 (2026-12-15)
