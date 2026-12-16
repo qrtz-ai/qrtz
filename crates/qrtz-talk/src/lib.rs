@@ -10,6 +10,7 @@ pub mod bench;
 pub mod cleanup;
 pub mod config;
 pub mod contract;
+pub mod emoji;
 pub mod level;
 pub mod mock;
 pub mod service;

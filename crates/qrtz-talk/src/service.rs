@@ -8,6 +8,7 @@
 use crate::cleanup::{cleanup_dictation, CleanupResult};
 use crate::config::TalkConfig;
 use crate::contract::*;
+use crate::emoji::spoken_emoji;
 use crate::snippets::expand_snippets;
 use crate::speech::{
     bound_final, drive, fail_error, max_rejects, start_error, HelperAsrSpeech, SessionCtl, TalkValidator,
@@ -1650,9 +1651,7 @@ impl TalkService {
             drop(g);
             tracing::warn!("late final with no history entry; copied to the clipboard");
             let cleaned = cleanup_dictation(&text, &dictionary, cfg.auto_cleanup);
-            self.deps()
-                .clipboard
-                .write(&expand_snippets(&cleaned.text, &cfg.snippets));
+            self.deps().clipboard.write(&finished_text(&cleaned, &cfg));
             return;
         };
         if g.store.history[pos].raw.trim() == text {
@@ -1662,7 +1661,7 @@ impl TalkService {
         tracing::warn!("late final replaced a cut-short dictation in history");
         let e = &mut g.store.history[pos];
         e.raw = text;
-        e.text = expand_snippets(&cleaned.text, &cfg.snippets);
+        e.text = finished_text(&cleaned, &cfg);
         e.cleanup = cleaned.method;
         e.error = Some(MSG_LATE_FINAL.to_owned());
         let entry = e.clone();
@@ -1812,9 +1811,9 @@ impl TalkService {
             return own;
         }
         // QRT-426: a dictation (never a ctrl command) gets its snippets after cleanup, so the saved text is typed
-        // and kept in history exactly as written.
+        // and kept in history exactly as written. QRT-449: spoken emoji first (cleanup on only).
         let cleaned = CleanupResult {
-            text: expand_snippets(&cleaned.text, &cfg.snippets),
+            text: finished_text(&cleaned, &cfg),
             ..cleaned
         };
         let mut insert: Option<Value> = None;
@@ -1963,6 +1962,17 @@ impl TalkService {
 /// ADR 0225: at most this many secure-refused ids are remembered (a refusal after `finish` is never taken back
 /// out, e.g. with history off); the oldest goes first.
 pub const MAX_SECURE_REFUSED: usize = 8;
+
+/// The text a dictation types after cleanup: spoken emoji ("fire emoji" → 🔥, QRT-449) when cleanup is on, then
+/// the snippets (QRT-426), so a snippet's saved text is never touched.
+fn finished_text(cleaned: &CleanupResult, cfg: &TalkConfig) -> String {
+    let text = if cleaned.method == CleanupMethod::Rules {
+        spoken_emoji(&cleaned.text)
+    } else {
+        cleaned.text.clone()
+    };
+    expand_snippets(&text, &cfg.snippets)
+}
 
 fn mark_secure(set: &mut VecDeque<String>, id: &str) {
     if !set.iter().any(|x| x == id) {
