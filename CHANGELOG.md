@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: in light mode a button you can't press yet (flow's add, before you type) still looks like a button, with only its label faded, instead of a grey word floating on the page. flow's history rows no longer have lines between them, so the highlight under the pointer is a clean rounded fill, nano's empty list sits apart from connect calendar, and delete in a right-click menu is set off by a line, the way macOS menus do it.
+
 - Fix: if flow's page can't load your dictionary, it says so (couldn't load the dictionary) and won't save over it. Before, adding a word, importing a list or teaching flow a fix after a failed load could replace every saved word with just the new one.
 
 - Feature: say an emoji. Say its name and then emoji, like "sounds good thumbs up emoji" or "fire emoji", and flow types 👍 or 🔥 in any app, the way phone dictation does. More than 350 names cover faces, hearts by color, hands, celebrations and everyday things ("crying laughing emoji" 😂, "party popper emoji" 🎉, "check mark emoji" ✅). It only happens when you say emoji, so "I'm on fire" stays words. On the device, with clean up text on; a snippet's saved text is still typed exactly as written.
