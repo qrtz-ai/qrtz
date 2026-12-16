@@ -73,6 +73,7 @@ export function Button({
     },
   };
   const off = disabled || loading;
+  const quiet = variant === 'secondary' || variant === 'ghost';
   return (
     <button
       type="button"
@@ -92,7 +93,9 @@ export function Button({
           justifyContent: 'center',
           gap: t.space[2],
           cursor: off ? 'not-allowed' : 'pointer',
-          opacity: off ? 0.55 : 1,
+          // QRT-453: a filled button (primary, danger) fades whole; a secondary or ghost one keeps its fill and
+          // border and fades only its label, since at 55% their light fill and hairline vanish into a white page.
+          opacity: off && !quiet ? 0.55 : 1,
           borderRadius: t.radius.md,
           border: `${tokens.border.hairline} solid`,
           whiteSpace: 'nowrap',
@@ -109,6 +112,11 @@ export function Button({
           ),
           WebkitAppRegion: 'no-drag',
           ...v[variant],
+          ...(off && quiet
+            ? {
+                color: `color-mix(in srgb, ${t.color.text} 55%, ${variant === 'ghost' ? t.color.bg : t.color.accent})`,
+              }
+            : null),
           ...s[size],
           ...(block ? { width: '100%', boxSizing: 'border-box' } : null),
           ...style,
