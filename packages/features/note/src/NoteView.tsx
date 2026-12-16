@@ -228,48 +228,54 @@ export default function NoteView() {
                   aria-label="search meetings"
                 />
               ) : null}
-              {searching || busy ? null : (
-                <Upcoming
-                  onRecord={(title) =>
-                    void act(qrtz.invoke('note:start', title ? { title } : {}))
-                  }
-                />
-              )}
-              <Stack as="ul" gap={0} scroll grow aria-label="meetings">
-                {visible.length === 0 ? (
-                  <Stack as="li">
-                    <Text variant="caption" muted data-testid="empty-state">
-                      {query ? 'no matches' : 'no meetings yet'}
-                    </Text>
-                  </Stack>
-                ) : (
-                  visible.map(({ meeting, hit }) => (
-                    <MeetingRow
-                      key={meeting.id}
-                      title={meeting.title}
-                      date={
-                        meeting.status === 'done'
-                          ? fmtDate(meeting.startedAt)
-                          : `${fmtDate(meeting.startedAt)} · ${meeting.status}`
-                      }
-                      {...(hit ? { snippet: hit.snippet } : {})}
-                      selected={selected === meeting.id}
-                      onSelect={() => setSelected(meeting.id)}
-                    />
-                  ))
+              {/* QRT-453: the calendar block and the meeting list are two groups (16px apart), so "no meetings
+                  yet" no longer reads as a line of connect calendar. */}
+              <Stack gap={4} grow>
+                {searching || busy ? null : (
+                  <Upcoming
+                    onRecord={(title) =>
+                      void act(
+                        qrtz.invoke('note:start', title ? { title } : {}),
+                      )
+                    }
+                  />
                 )}
-                {hasMore ? (
-                  <Stack as="li">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setPages((n) => n + 1)}
-                      data-testid="note-show-more"
-                    >
-                      more
-                    </Button>
-                  </Stack>
-                ) : null}
+                <Stack as="ul" gap={0} scroll grow aria-label="meetings">
+                  {visible.length === 0 ? (
+                    <Stack as="li">
+                      <Text variant="caption" muted data-testid="empty-state">
+                        {query ? 'no matches' : 'no meetings yet'}
+                      </Text>
+                    </Stack>
+                  ) : (
+                    visible.map(({ meeting, hit }) => (
+                      <MeetingRow
+                        key={meeting.id}
+                        title={meeting.title}
+                        date={
+                          meeting.status === 'done'
+                            ? fmtDate(meeting.startedAt)
+                            : `${fmtDate(meeting.startedAt)} · ${meeting.status}`
+                        }
+                        {...(hit ? { snippet: hit.snippet } : {})}
+                        selected={selected === meeting.id}
+                        onSelect={() => setSelected(meeting.id)}
+                      />
+                    ))
+                  )}
+                  {hasMore ? (
+                    <Stack as="li">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPages((n) => n + 1)}
+                        data-testid="note-show-more"
+                      >
+                        more
+                      </Button>
+                    </Stack>
+                  ) : null}
+                </Stack>
               </Stack>
             </>
           }

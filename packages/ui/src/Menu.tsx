@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useRef,
@@ -137,14 +138,11 @@ export function Menu({
             right: 0,
           }}
         >
-          {items.map((it) => (
-            <MenuEntry
-              key={it.id}
-              item={it}
-              data-testid={testId ? `${testId}-${it.id}` : undefined}
-              onPick={() => close(true)}
-            />
-          ))}
+          <MenuEntries
+            items={items}
+            testId={testId}
+            onPick={() => close(true)}
+          />
         </div>
       ) : null}
     </span>
@@ -214,5 +212,45 @@ export function MenuEntry({
         {it.label.toLowerCase()}
       </Text>
     </button>
+  );
+}
+
+/**
+ * A menu's items in order, with a hairline separator above the first destructive one (QRT-453): delete sits
+ * apart from copy and edit, the way macOS menus set off a destructive action. Shared by Menu and ActionMenu.
+ */
+export function MenuEntries({
+  items,
+  testId,
+  onPick,
+}: {
+  items: MenuItem[];
+  testId?: string | undefined;
+  onPick: () => void;
+}) {
+  const t = useTheme();
+  const firstDanger = items.findIndex((it) => it.danger);
+  return (
+    <>
+      {items.map((it, i) => (
+        <Fragment key={it.id}>
+          {i > 0 && i === firstDanger ? (
+            <div
+              role="separator"
+              style={{
+                height: tokens.border.hairline,
+                background: t.color.border,
+                margin: `${t.space[0.5]} -${t.space[1]}`,
+              }}
+            />
+          ) : null}
+          <MenuEntry
+            item={it}
+            data-testid={testId ? `${testId}-${it.id}` : undefined}
+            onPick={onPick}
+          />
+        </Fragment>
+      ))}
+    </>
   );
 }

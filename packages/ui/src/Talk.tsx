@@ -33,12 +33,9 @@ export function TalkHistoryRow({
   const hint = useId();
   const [hover, setHover] = useState(false);
   return (
-    <li
-      style={{
-        listStyle: 'none',
-        borderBottom: `${tokens.border.hairline} solid ${t.color.border}`,
-      }}
-    >
+    // QRT-453: no hairline between rows. The rounded hover fill ran flush into the lines above and below it; the
+    // rows' own padding separates them (text over a quiet meta line), like an Apple list.
+    <li style={{ listStyle: 'none' }}>
       <ActionMenu
         label="entry actions"
         data-testid="talk-entry"

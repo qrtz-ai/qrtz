@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from './theme';
-import { MenuEntry, menuPanelStyle, type MenuItem } from './Menu';
+import { MenuEntries, menuPanelStyle, type MenuItem } from './Menu';
 
 export type Action = MenuItem;
 
@@ -167,14 +167,11 @@ export function ActionMenu({
                 visibility: pos ? 'visible' : 'hidden',
               }}
             >
-              {actions.map((a) => (
-                <MenuEntry
-                  key={a.id}
-                  item={a}
-                  data-testid={testId ? `${testId}-${a.id}` : undefined}
-                  onPick={() => close(true)}
-                />
-              ))}
+              <MenuEntries
+                items={actions}
+                testId={testId}
+                onPick={() => close(true)}
+              />
             </div>,
             document.body,
           )
