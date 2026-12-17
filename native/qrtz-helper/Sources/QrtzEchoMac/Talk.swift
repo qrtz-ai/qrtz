@@ -51,9 +51,10 @@ public final class MacInsertion: InsertionBackend, @unchecked Sendable {
 
     public func axInsertIntoValue(_ text: String) -> Bool {
         guard let el = focused(), !isSecure(el), !IsSecureEventInputEnabled(), let cur = value(el) else { return false }
-        // QRT-356: Slate's U+FEFF markers make an empty-with-hint box and a real doc indistinguishable here; never rewrite
-        // the whole value then (it could wipe the doc). Fall through to paste at the caret instead.
-        guard FieldText.classify(value: cur, placeholder: nil).canOverwriteValue else { return false }
+        // QRT-356/QRT-455: web editors put an empty box's hint in AXValue (Slate's U+FEFF line, TipTap's ::before in
+        // Orca and other Electron apps). Then the value isn't the field's text: never rewrite it (the hint would become
+        // text, or a real doc could be wiped). Fall through to paste at the caret instead.
+        guard fieldText(el, cur).canOverwriteValue else { return false }
         var settable: DarwinBoolean = false
         guard AXUIElementIsAttributeSettable(el, kAXValueAttribute as CFString, &settable) == .success, settable.boolValue else { return false }
         var rangeRef: CFTypeRef?
@@ -69,6 +70,42 @@ public final class MacInsertion: InsertionBackend, @unchecked Sendable {
         var caret = CFRange(location: range.location + (text as NSString).length, length: 0)
         if let v = AXValueCreate(.cfRange, &caret) { AXUIElementSetAttributeValue(el, kAXSelectedTextRangeAttribute as CFString, v) }
         return value(el) == next
+    }
+
+    /// QRT-455: the field's value read with its hints (AXPlaceholderValue, AXTitle, AXDescription) and DOM classes.
+    private func fieldText(_ el: AXUIElement, _ cur: String) -> FieldText {
+        FieldText.classify(value: cur, placeholder: string(el, "AXPlaceholderValue"),
+                           hints: [string(el, kAXTitleAttribute as String), string(el, kAXDescriptionAttribute as String)].compactMap { $0 },
+                           placeholderMarkup: FieldText.looksLikePlaceholder(classes: shallowClasses(el)))
+    }
+
+    private func string(_ el: AXUIElement, _ a: String) -> String? {
+        var v: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(el, a as CFString, &v) == .success else { return nil }
+        return v as? String
+    }
+
+    /// AXDOMClassList (Chromium/WebKit web content) of the field and its descendants three levels down, at most 24
+    /// elements: where TipTap's is-editor-empty paragraph or a placeholder span sits. Native fields have none.
+    private func shallowClasses(_ root: AXUIElement) -> [String] {
+        var out: [String] = [], level: [AXUIElement] = [root], seen = 0
+        for depth in 0...3 {
+            var next: [AXUIElement] = []
+            for el in level where seen < 24 {
+                seen += 1
+                var v: CFTypeRef?
+                if AXUIElementCopyAttributeValue(el, "AXDOMClassList" as CFString, &v) == .success, let list = v as? [String] {
+                    out += list
+                }
+                if depth < 3, AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &v) == .success,
+                   let kids = v as? [AXUIElement] {
+                    next += kids.prefix(8)
+                }
+            }
+            level = next
+            if level.isEmpty || seen >= 24 { break }
+        }
+        return out
     }
 
     public func focusedValue() -> String? {
