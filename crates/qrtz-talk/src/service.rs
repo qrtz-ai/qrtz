@@ -9,6 +9,7 @@ use crate::cleanup::{cleanup_dictation, CleanupResult};
 use crate::config::TalkConfig;
 use crate::contract::*;
 use crate::emoji::spoken_emoji;
+use crate::lists::spoken_lists;
 use crate::snippets::expand_snippets;
 use crate::speech::{
     bound_final, drive, fail_error, max_rejects, start_error, HelperAsrSpeech, SessionCtl, TalkValidator,
@@ -1811,7 +1812,8 @@ impl TalkService {
             return own;
         }
         // QRT-426: a dictation (never a ctrl command) gets its snippets after cleanup, so the saved text is typed
-        // and kept in history exactly as written. QRT-449: spoken emoji first (cleanup on only).
+        // and kept in history exactly as written. QRT-449: spoken emoji first (cleanup on only). QRT-456: spoken
+        // lists before emoji.
         let cleaned = CleanupResult {
             text: finished_text(&cleaned, &cfg),
             ..cleaned
@@ -1967,7 +1969,8 @@ pub const MAX_SECURE_REFUSED: usize = 8;
 /// the snippets (QRT-426), so a snippet's saved text is never touched.
 fn finished_text(cleaned: &CleanupResult, cfg: &TalkConfig) -> String {
     let text = if cleaned.method == CleanupMethod::Rules {
-        spoken_emoji(&cleaned.text)
+        // QRT-456: a spoken list ("bullet point …", "first … second … third …") laid out as list lines, then emoji.
+        spoken_emoji(&spoken_lists(&cleaned.text))
     } else {
         cleaned.text.clone()
     };
