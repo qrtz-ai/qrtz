@@ -119,6 +119,9 @@ type Json = Record<string, unknown>;
 const params = new URLSearchParams(window.location.search);
 const fail = params.get('mockFail') ?? '';
 const tickMs = Number(params.get('mockSpeed') ?? '120');
+const noHistory = (): never => {
+  throw new Error('the history store did not open');
+};
 
 const SCRIPT = [
   { speaker: 'Ada Lovelace', text: "Let's start with the roadmap." },
@@ -885,36 +888,40 @@ export function createMockBridge(
     'hud:set-expanded': ({ expanded }) => ({ expanded }),
     'talk:state': () => ipcSamples['talk:state'].response,
     // Two dictations so the echo page shows its history (click copies, right-click opens copy/delete).
-    'talk:history': () => [
-      {
-        id: 't2',
-        at: Date.UTC(2026, 9, 21, 17, 42),
-        raw: 'i think we should ship qrtz flow on friday',
-        text: 'I think we should ship qrtz flow on Friday.',
-        cleanup: 'rules' as const,
-        engine: 'on-device' as const,
-        failover: false,
-        insert: 'paste' as const,
-        inserted: true,
-        app: 'Notes',
-        durationMs: 2400,
-        latency: { insertedMs: 312 },
-      },
-      {
-        id: 't1',
-        at: Date.UTC(2026, 9, 21, 17, 40),
-        raw: 'remind me to call grace',
-        text: 'Remind me to call Grace.',
-        cleanup: 'rules' as const,
-        engine: 'on-device' as const,
-        failover: false,
-        insert: 'paste' as const,
-        inserted: true,
-        app: 'Messages',
-        durationMs: 1500,
-        latency: { insertedMs: 280 },
-      },
-    ],
+    // ?mockFail=history: the load fails, for flow's "couldn't load history" state (QRT-457/QRT-460).
+    'talk:history': () =>
+      fail === 'history'
+        ? noHistory()
+        : [
+            {
+              id: 't2',
+              at: Date.UTC(2026, 9, 21, 17, 42),
+              raw: 'i think we should ship qrtz flow on friday',
+              text: 'I think we should ship qrtz flow on Friday.',
+              cleanup: 'rules' as const,
+              engine: 'on-device' as const,
+              failover: false,
+              insert: 'paste' as const,
+              inserted: true,
+              app: 'Notes',
+              durationMs: 2400,
+              latency: { insertedMs: 312 },
+            },
+            {
+              id: 't1',
+              at: Date.UTC(2026, 9, 21, 17, 40),
+              raw: 'remind me to call grace',
+              text: 'Remind me to call Grace.',
+              cleanup: 'rules' as const,
+              engine: 'on-device' as const,
+              failover: false,
+              insert: 'paste' as const,
+              inserted: true,
+              app: 'Messages',
+              durationMs: 1500,
+              latency: { insertedMs: 280 },
+            },
+          ],
     'talk:dictionary': () => dictionary,
     // QRT-433: like the host, keep the whole list, so the dictionary (and fix a word) can be tried on the mock.
     'talk:set-dictionary': ({ entries }) => {

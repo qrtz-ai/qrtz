@@ -246,6 +246,8 @@ function TalkOn({
   // dictation were gone. Now it says so; a later load that works clears that message.
   const [historyFailed, setHistoryFailed] = useState(false);
   const historyFailedNow = useRef(false);
+  // QRT-460: "try again" on that empty state loads it once more.
+  const [historyTry, setHistoryTry] = useState(0);
   useEffect(() => {
     let live = true;
     void qrtz.invoke('talk:history').then(
@@ -270,7 +272,7 @@ function TalkOn({
     };
     // `failed` and `clear` are stable (useCallback in useUserError).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [qrtz, changed]);
+  }, [qrtz, changed, historyTry]);
 
   const saveDict = (next: DictionaryEntry[]) => {
     if (!dictLoaded) return;
@@ -426,6 +428,20 @@ function TalkOn({
               title={
                 historyFailed ? "couldn't load history" : 'nothing dictated yet'
               }
+              {...(historyFailed
+                ? {
+                    action: (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setHistoryTry((n) => n + 1)}
+                        data-testid="talk-history-retry"
+                      >
+                        try again
+                      </Button>
+                    ),
+                  }
+                : {})}
             />
           )}
         </SettingsSection>
