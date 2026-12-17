@@ -695,6 +695,39 @@ describe('flow history says so when it could not be loaded (QRT-457)', () => {
     v.unmount();
   });
 
+  it('"try again" on the failed state loads the history again (QRT-460)', async () => {
+    let fail = true;
+    let calls = 0;
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => {
+        calls += 1;
+        if (fail) throw new Error('nope');
+        return [entry];
+      },
+    });
+    await v.settle();
+    const retry = v.q('talk-history-retry') as HTMLButtonElement | null;
+    expect(retry?.textContent).toBe('try again');
+    const before = calls;
+    fail = false;
+    await act(async () => retry!.click());
+    await v.settle();
+    expect(calls).toBe(before + 1);
+    expect(v.q('talk-history')?.textContent).toContain('hello from flow');
+    expect(v.q('talk-history-retry')).toBeNull();
+    expect(v.q('talk-error')).toBeNull();
+    v.unmount();
+  });
+
+  it('an empty history that loaded has no "try again"', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [],
+    });
+    await v.settle();
+    expect(v.q('talk-history-retry')).toBeNull();
+    v.unmount();
+  });
+
   it('a failed reload keeps the dictations already shown', async () => {
     let fail = false;
     const v = await mount(async () => installed, {}, undefined, {

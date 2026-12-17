@@ -926,7 +926,7 @@ describe('the store unreachable or empty (every host failed)', () => {
 });
 
 describe('rows', () => {
-  it("bundled echo's row shows the app version and 'built in' once, not 'vinstalled · on this mac'", async () => {
+  it("bundled echo's row shows the app version, and 'built in' once in the status column, not 'vinstalled · on this mac'", async () => {
     const f = fake({
       'packages:list': () => ({
         ...list,
@@ -939,9 +939,9 @@ describe('rows', () => {
       }),
     });
     await render(f.client);
-    expect(q('app-meta-echo')?.textContent).toBe('v0.2.0 · built in');
-    // QRT-440: the meta already says built in; the status doesn't repeat it.
-    expect(q('app-status-echo')).toBeNull();
+    // QRT-460: built in sits in the status column like every other bundled app's row (QRT-440: said once).
+    expect(q('app-meta-echo')?.textContent).toBe('v0.2.0');
+    expect(q('app-status-echo')?.textContent).toBe('built in');
     expect(el.textContent).not.toContain('vinstalled');
   });
 

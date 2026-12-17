@@ -316,8 +316,12 @@ export function Switch({
 
 export function TextArea({
   style,
+  resizable = true,
   ...rest
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: TextareaHTMLAttributes<HTMLTextAreaElement> & {
+  /** False hides the resize grip (QRT-460: a fixed box in a centred card, like the first-run try-it). */
+  resizable?: boolean;
+}) {
   const t = useTheme();
   return (
     <textarea
@@ -331,7 +335,7 @@ export function TextArea({
         background: t.color.bg,
         color: t.color.text,
         ...typeStyle('body', t),
-        resize: 'vertical',
+        resize: resizable ? 'vertical' : 'none',
         ...style,
       }}
     />

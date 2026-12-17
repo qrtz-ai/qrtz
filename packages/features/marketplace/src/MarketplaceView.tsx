@@ -629,13 +629,16 @@ export default function MarketplaceView() {
     const info = infoFor(name);
     const r = installedRow(name, rows);
     const deps = r ? lockedDependencies(r, rows) : [];
-    const meta = r
+    const line = r
       ? `v${r.version} · ${formatBytes(r.sizeBytes + deps.reduce((n, d) => n + d.sizeBytes, 0))}`
       : metaLine(name, entryOf(name), appVersion);
     const status = rowStatus(name, installed);
-    // QRT-440: a bundled app whose meta already says "built in" doesn't repeat it as the status.
+    // QRT-440: "built in" is said once. QRT-460: in the status column, like every other bundled app's row, so a
+    // row without a package (snap: "v0.1.0 · built in") drops it from its meta instead of from the column.
+    const once = status?.text === 'built in' && line.endsWith(' · built in');
+    const meta = once ? line.slice(0, -' · built in'.length) : line;
     const st =
-      status?.text === 'built in' && meta.endsWith('built in') ? null : status;
+      status?.text === 'built in' && meta === 'built in' ? null : status;
     return (
       <AppRow
         key={name}

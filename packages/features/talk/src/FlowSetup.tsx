@@ -196,6 +196,7 @@ export function FlowSetup({
           onChange={(e) => setTyped(e.target.value)}
           autoFocus
           rows={2}
+          resizable={false}
           data-testid="setup-flow-try-box"
         />
       </SetupMoment>
