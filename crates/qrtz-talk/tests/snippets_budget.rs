@@ -4,8 +4,10 @@
 //! case for the scan), must stay within the same 2 ms on a long dictation. A second run has cues that do fire all
 //! through the text. Median of many runs; `--release` ceiling 2 ms, debug ceiling ×30 (as in cleanup_budget.rs).
 //! QRT-449: the chain is cleanup, spoken emoji, then snippets; the dictation says a few emoji so that pass does work.
+//! QRT-456: spoken lists run between cleanup and emoji; the dictation says "first" and "bullet" so that pass looks.
 use qrtz_talk::cleanup::cleanup_dictation;
 use qrtz_talk::emoji::spoken_emoji;
+use qrtz_talk::lists::spoken_lists;
 use qrtz_talk::snippets::{expand_snippets, Snippet, MAX_SAY_CHARS, MAX_SNIPPETS, MAX_TEXT_CHARS};
 use qrtz_talk::DictionaryEntry;
 use std::time::Instant;
@@ -28,6 +30,7 @@ fn long_dictation() -> String {
         "It costs twenty five dollars, up fifteen percent, at three thirty p.m. Between ten and twenty dollars.",
         "Thanks for the update. Is the demo still on question mark",
         "Shipped it rocket emoji thanks everyone party popper emoji. Love the thumbs-up emoji idea.",
+        "First we tried the old bullet point, then the second try worked, and at first it was slow.",
     ];
     let mut s = String::new();
     while s.split_whitespace().count() < 400 {
@@ -111,7 +114,7 @@ fn assert_fits_budget(text: &str, snippets: &[Snippet], what: &str) {
     let dict = dictionary();
     let run = || {
         expand_snippets(
-            &spoken_emoji(&cleanup_dictation(text, &dict, true).text),
+            &spoken_emoji(&spoken_lists(&cleanup_dictation(text, &dict, true).text)),
             snippets,
         )
     };
@@ -122,7 +125,9 @@ fn assert_fits_budget(text: &str, snippets: &[Snippet], what: &str) {
         .map(|_| {
             let t = Instant::now();
             std::hint::black_box(expand_snippets(
-                &spoken_emoji(&cleanup_dictation(std::hint::black_box(text), &dict, true).text),
+                &spoken_emoji(&spoken_lists(
+                    &cleanup_dictation(std::hint::black_box(text), &dict, true).text,
+                )),
                 std::hint::black_box(snippets),
             ));
             t.elapsed().as_secs_f64() * 1000.0
@@ -136,7 +141,7 @@ fn assert_fits_budget(text: &str, snippets: &[Snippet], what: &str) {
         BUDGET_MS
     };
     println!(
-        "cleanup + emoji + {} snippets on {} words{what}: median {median:.3} ms, max {:.3} ms (ceiling {ceiling} ms)",
+        "cleanup + lists + emoji + {} snippets on {} words{what}: median {median:.3} ms, max {:.3} ms (ceiling {ceiling} ms)",
         snippets.len(),
         text.split_whitespace().count(),
         ms[ms.len() - 1]
@@ -152,7 +157,7 @@ fn assert_fits_budget(text: &str, snippets: &[Snippet], what: &str) {
 fn cleanup_then_snippets_fits_the_budget_on_a_long_dictation() {
     let text = long_dictation();
     let dict = dictionary();
-    let cleaned = spoken_emoji(&cleanup_dictation(&text, &dict, true).text);
+    let cleaned = spoken_emoji(&spoken_lists(&cleanup_dictation(&text, &dict, true).text));
     assert!(
         cleaned.contains('🚀') && cleaned.contains('🎉') && cleaned.contains('👍'),
         "{cleaned}"

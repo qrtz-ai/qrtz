@@ -12,6 +12,7 @@ pub mod config;
 pub mod contract;
 pub mod emoji;
 pub mod level;
+pub mod lists;
 pub mod mock;
 pub mod service;
 pub mod snippets;
