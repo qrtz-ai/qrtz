@@ -134,6 +134,27 @@ final class DictationTests: XCTestCase {
         XCTAssertEqual(be.value, "\u{FEFF}\nreal text")
     }
 
+    // QRT-455: Orca (TipTap in Electron) ignores the AXSelectedText write and its value is its hint, which the value
+    // step refuses (FieldText), so the words are pasted once at the caret and the hint is never kept as text.
+    func testOrcaHintIsPastedOverOnceNotKept() async {
+        let be = FakeInsertion(); be.axSelected = false; be.axValue = false; be.value = "Ask Claude to do anything\n"
+        let r = await TextInserter(backend: be, restoreDelayMs: 0, settleMs: 0).insert("Hi.", restoreClipboard: true)
+        XCTAssertEqual(r.method, .paste); XCTAssertTrue(r.ok)
+        XCTAssertEqual(be.log.filter { $0 == "cmd-v" }.count, 1)
+        XCTAssertEqual(be.log.prefix(2), ["sel", "val"])
+        XCTAssertEqual(be.value, "Ask Claude to do anything\n")  // nothing written through AXValue
+    }
+
+    // QRT-455: no double insert when the refused-looking AXSelectedText write lands a beat later in a hinted box.
+    func testOrcaLateSelectedTextIsNotPastedAgain() async {
+        let be = FakeInsertion(); be.axSelected = false; be.axValue = false; be.selLands = true
+        be.value = "Ask Claude to do anything\n"
+        let r = await TextInserter(backend: be, restoreDelayMs: 0, settleMs: 0).insert("Hi.", restoreClipboard: true)
+        XCTAssertEqual(r.method, .axSelectedText); XCTAssertTrue(r.ok)
+        XCTAssertEqual(be.log, ["sel"])
+        XCTAssertEqual(be.clipboard, "user clipboard")
+    }
+
     func testInsertionPrefersAXSelectedText() async {
         let be = FakeInsertion()
         let r = await TextInserter(backend: be, restoreDelayMs: 0).insert("Hi.", restoreClipboard: true)

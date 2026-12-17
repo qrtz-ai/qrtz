@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: dictating into an empty prompt box no longer keeps the box's grey hint as text. In Orca and other apps built on TipTap or similar web editors, echo used to type your words in front of the hint ("hello thereAsk Claude to do anything"); now the hint goes away and only your words land. echo recognizes the hint by itself, not by app: a value that is only the box's placeholder, label or invisible markers, or a box marked empty by its editor, is never rewritten, and your words go in at the caret instead. Text you already typed is never removed.
+
 ## 0.4.18 (2026-12-16)
 
 - Fix: in light mode a button you can't press yet (flow's add, before you type) still looks like a button, with only its label faded, instead of a grey word floating on the page. flow's history rows no longer have lines between them, so the highlight under the pointer is a clean rounded fill, nano's empty list sits apart from connect calendar, and delete in a right-click menu is set off by a line, the way macOS menus do it.
