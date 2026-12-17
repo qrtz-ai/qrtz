@@ -351,7 +351,9 @@ export function SetupMoment({
         data-testid={glyphTestId}
         style={{
           position: 'relative',
-          width: size,
+          // QRT-460: at least the glyph's size, and as wide as a key cap ("⌥⌘ left") that is wider, so the cap
+          // stays centred instead of spilling out of a 48px box to the right.
+          minWidth: size,
           height: size,
           display: 'grid',
           placeItems: 'center',
@@ -367,38 +369,49 @@ export function SetupMoment({
           icon
         )}
       </span>
+      {/* QRT-460: label in the middle column, the info mark in the right one, so the label is centred on the card
+          like every other moment's and the mark hangs off its end instead of pulling it left. */}
       <span
         style={{
-          display: 'flex',
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
           alignItems: 'center',
-          gap: t.space[1],
+          columnGap: t.space[1],
+          justifySelf: 'stretch',
           minWidth: 0,
         }}
       >
-        <Heading level={2} variant="h3" data-testid={labelTestId}>
+        <Heading
+          level={2}
+          variant="h3"
+          data-testid={labelTestId}
+          style={{ gridColumn: 2 }}
+        >
           {label}
         </Heading>
         {info && showInfo ? (
-          <Tooltip label={info}>
-            <button
-              type="button"
-              aria-label="info"
-              title={info}
-              data-testid={ids ? `${ids}-info` : undefined}
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                padding: 0,
-                margin: 0,
-                border: 'none',
-                background: 'transparent',
-                color: t.color.textMuted,
-                cursor: 'pointer',
-              }}
-            >
-              <Icon name="info" size="xs" />
-            </button>
-          </Tooltip>
+          <span style={{ justifySelf: 'start', display: 'inline-flex' }}>
+            <Tooltip label={info}>
+              <button
+                type="button"
+                aria-label="info"
+                title={info}
+                data-testid={ids ? `${ids}-info` : undefined}
+                style={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  padding: 0,
+                  margin: 0,
+                  border: 'none',
+                  background: 'transparent',
+                  color: t.color.textMuted,
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon name="info" size="xs" />
+              </button>
+            </Tooltip>
+          </span>
         ) : null}
       </span>
       {waiting ? (
