@@ -642,3 +642,74 @@ describe('flow dictionary never overwrites words it could not load (QRT-452)', (
     v.unmount();
   });
 });
+
+describe('flow history says so when it could not be loaded (QRT-457)', () => {
+  const entry = {
+    id: 't1',
+    at: '2026-12-08T17:00:00.000Z',
+    text: 'hello from flow',
+    engine: 'on-device',
+    latency: {},
+  };
+  it('a failed load says "couldn\'t load history" instead of "nothing dictated yet"', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => {
+        throw new Error('nope');
+      },
+    });
+    await v.settle();
+    expect(v.q('talk-error')?.textContent).toContain("couldn't load history");
+    const section = v.q('talk-history')?.textContent ?? '';
+    expect(section).toContain("couldn't load history");
+    expect(section).not.toContain('nothing dictated yet');
+    v.unmount();
+  });
+
+  it('an empty history that loaded still says "nothing dictated yet"', async () => {
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => [],
+    });
+    await v.settle();
+    expect(v.q('talk-history')?.textContent).toContain('nothing dictated yet');
+    expect(v.q('talk-error')).toBeNull();
+    v.unmount();
+  });
+
+  it('a later load that works shows the history and clears the message', async () => {
+    let fail = true;
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => {
+        if (fail) throw new Error('nope');
+        return [entry];
+      },
+    });
+    await v.settle();
+    expect(v.q('talk-history')?.textContent).toContain("couldn't load history");
+    fail = false;
+    await v.emit('talk:history-changed', {});
+    await v.settle();
+    const section = v.q('talk-history')?.textContent ?? '';
+    expect(section).not.toContain("couldn't load history");
+    expect(section).toContain('hello from flow');
+    expect(v.q('talk-error')).toBeNull();
+    v.unmount();
+  });
+
+  it('a failed reload keeps the dictations already shown', async () => {
+    let fail = false;
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => {
+        if (fail) throw new Error('nope');
+        return [entry];
+      },
+    });
+    await v.settle();
+    expect(v.q('talk-history')?.textContent).toContain('hello from flow');
+    fail = true;
+    await v.emit('talk:history-changed', {});
+    await v.settle();
+    expect(v.q('talk-history')?.textContent).toContain('hello from flow');
+    expect(v.q('talk-error')?.textContent).toContain("couldn't load history");
+    v.unmount();
+  });
+});

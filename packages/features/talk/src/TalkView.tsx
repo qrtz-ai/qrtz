@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   DictionaryTerm,
@@ -242,8 +242,34 @@ function TalkOn({
       setDictLoaded(true);
     }, failed('load the dictionary'));
   }, [qrtz]);
+  // QRT-457: a failed load used to be swallowed, and the empty list then read "nothing dictated yet", as if every
+  // dictation were gone. Now it says so; a later load that works clears that message.
+  const [historyFailed, setHistoryFailed] = useState(false);
+  const historyFailedNow = useRef(false);
   useEffect(() => {
-    void qrtz.invoke('talk:history').then(setHistory, () => {});
+    let live = true;
+    void qrtz.invoke('talk:history').then(
+      (h) => {
+        if (!live) return;
+        setHistory(h);
+        if (historyFailedNow.current) {
+          historyFailedNow.current = false;
+          setHistoryFailed(false);
+          clear();
+        }
+      },
+      (e: unknown) => {
+        if (!live) return;
+        historyFailedNow.current = true;
+        setHistoryFailed(true);
+        failed('load history')(e);
+      },
+    );
+    return () => {
+      live = false;
+    };
+    // `failed` and `clear` are stable (useCallback in useUserError).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qrtz, changed]);
 
   const saveDict = (next: DictionaryEntry[]) => {
@@ -395,7 +421,13 @@ function TalkOn({
               ))}
             </PlainList>
           ) : null}
-          {history.length ? null : <EmptyState title="nothing dictated yet" />}
+          {history.length ? null : (
+            <EmptyState
+              title={
+                historyFailed ? "couldn't load history" : 'nothing dictated yet'
+              }
+            />
+          )}
         </SettingsSection>
         <SnippetsSection snippets={snippets} onSave={onSaveSnippets} />
         <SettingsSection
