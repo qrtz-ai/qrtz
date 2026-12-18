@@ -3815,3 +3815,38 @@ QRT-426 put `expand_snippets` after cleanup on release. The budget now covers th
 1. `git pull` (main at or after `44c3ddba`), build and run as usual.
 2. In flow's page add a snippet (say "my link", text any URL). Hold fn, say "here is my link for the call"; the URL
    goes in place of "my link", nothing else changes. Dictation without a cue types exactly as before.
+
+## 82. 2026-12-18: spoken lists later-cue guards (ADR 0263, `5067319f`)
+
+QRT-456 added `spoken_lists` between cleanup and emoji on release. Later bullet/numbered cues now refuse dangling
+determiners (`the`, lowercase `a`, `an`, `my`, `your`, `our`, `their`, `its`, `every`, `per`) across spaces, and
+`numbered()` skips non-cue ordinals (`"a second"`, `"the second option"`, `"second time"`, `"came second"`) while
+building the run so they neither split prose nor steal a slot from the real `"Second,"` cue. The fast path drops
+`text.to_lowercase()` for zero-alloc ASCII window checks.
+
+| Run (release, 591 words, median of 41)               | Before (`f28fae6b`) | After (`5067319f`) |
+| ---------------------------------------------------- | ------------------- | ------------------ |
+| cleanup + lists + emoji + 100 near-miss cues         | 1.623 ms            | 1.605 ms           |
+| cleanup + lists + emoji + 100 firing cues            | 1.629 ms            | 1.587 ms           |
+| cleanup alone (495 words)                            | 0.567 ms            | 0.567 ms           |
+
+- **Examples:**
+  - `"First, check the second option and the third option."`: `"1. Check the\n2. Option and the\n3. Option"` →
+    unchanged prose.
+  - `"First, wait a second and check the logs. Second, restart the server. Third, notify the team."`:
+    `"1. Wait a\n2. And check the logs. Second, restart the server\n3. Notify the team"` →
+    `"1. Wait a second and check the logs\n2. Restart the server\n3. Notify the team"`.
+  - `"Bullet point check the bullet point list."`: `"- Check the\n- List"` → unchanged prose.
+- **Polish:** unchanged, 377 / 380 exact, edit distance 39 (0.28 % of 13716), regressions 0, keep 0 / 689.
+- **Path review:** since `44c3ddba` (2026-12-11), QRT-449 (`spoken_emoji`) and QRT-456 (`spoken_lists`) landed on
+  the release path; capture, VAD/segmenting, model config, drain/final pass, and insert are unchanged (QRT-455 widened
+  empty-field detection for placeholder-as-value editors on the Swift/Bobs side). Note (Qrtz Nano) had only UI/layout
+  changes (QRT-440/447/453), no core regressions.
+
+### Test on Jared's Mac
+
+1. `git pull` (main at or after `5067319f`), build and run as usual.
+2. Hold fn and say `"First, check the second option and the third option."` — it should stay one sentence, not split
+   into a numbered list.
+3. Hold fn and say `"First, wait a second and check the logs. Second, restart the server. Third, notify the team."` —
+   it should type a clean 3-item numbered list with `"Wait a second and check the logs"` as item 1.

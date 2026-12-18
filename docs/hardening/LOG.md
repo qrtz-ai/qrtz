@@ -1,3 +1,21 @@
+## 2026-12-18 — Echo cycle (≈5:01–5:12 AM PT, polish): spoken lists refuse dangling determiners before later cues and skip non-cue ordinals (ADR 0263)
+
+- **Focus:** review of what changed on `origin/main` since the 2026-12-11 cycle (`44c3ddba` → `f28fae6b`, 0.4.19):
+  QRT-449 (`emoji.rs`), QRT-456 (`lists.rs`), QRT-455 (placeholder catchall, Bobs), QRT-457/460 (renderer UI, Bobs).
+  Audited `emoji.rs` and `lists.rs`; found unambiguous false-positive and slot-stealing bugs in `lists.rs`.
+- **Landed:** `is_dangling_determiner` (`the`, lowercase `a`, `an`, `my`, `your`, `our`, `their`, `its`, `every`,
+  `per`) guards later bullet and numbered cues across spaces; `valid_later_cue` filters non-cue ordinals while
+  building `run` so `"wait a second"`, `"the second option"`, `"second time"`, `"came second"` neither split prose
+  nor steal `want = 2` from the real `"Second,"` cue; zero-alloc ASCII fast path (`contains_ascii_ci`). 14 refusal +
+  12 positive unit tests added.
+- **Latency (release, 591 words, median of 41):** full chain (cleanup + lists + emoji + 100 snippets) near-miss
+  **1.623 → 1.605 ms**, firing **1.629 → 1.587 ms** (ceiling 2 ms); cleanup alone **0.567 ms** (495 words).
+- **Polish:** unchanged, **377/380** exact, edit distance **39** (0.28 % of 13716), regressions **0**, keep **0/689**.
+- **Rejected:** applying full `NOT_BEFORE_ORDINAL`/`NOT_BEFORE_BULLET` to later cues (breaks items ending in `her`,
+  `that`, `this`, `one`, `A`); rejecting `twenty`/`thirty`/`forty`/`fifty` before later cues; requiring punctuation
+  before later cues.
+- **SHAs:** code `5067319f`, docs (this commit).
+
 ## 2026-12-11 — Echo cycle (≈9:32–10:00 AM PT, budget): snippets count against the 2 ms release budget (ADR 0262)
 
 - **Focus:** review of what changed since cycle 154: QRT-388 (Ultra model pick), QRT-426 snippets (new
