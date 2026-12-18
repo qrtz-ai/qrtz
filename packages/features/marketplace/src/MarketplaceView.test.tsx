@@ -365,6 +365,21 @@ describe("an app's detail modal", () => {
     expect(q('app-modal')).toBeNull();
   });
 
+  it('names the dialog without a second title, and opens on the dialog (QRT-464)', async () => {
+    await render(fake().client);
+    await clickRow('echo');
+    const modal = q('app-modal')!;
+    expect(document.activeElement).toBe(modal);
+    expect(q('app-modal-close')).not.toBe(document.activeElement);
+    const name = document.getElementById(
+      modal.getAttribute('aria-labelledby')!,
+    );
+    expect(name?.textContent).toBe('flow');
+    expect(name?.style.clipPath).toBe('inset(50%)');
+    expect(q('extension-header')?.textContent?.toLowerCase()).toContain('flow');
+    expect(name?.closest('[data-testid="extension-header"]')).toBeNull();
+  });
+
   it('keeps tab inside the modal (focus trap)', async () => {
     await render(fake().client);
     await clickRow('echo');
