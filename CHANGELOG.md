@@ -2,12 +2,11 @@
 
 ## Unreleased
 
+## 0.4.19 (2026-12-17)
+
 - Fix: when flow's page can't load your dictation history, that message has a try again button, so you don't have to leave the page and come back. On the apps page, snap says built in in the same right-hand spot as flow, nano and ctrl. In first-run setup, the flow card's name sits in the middle like the others (the info mark no longer pulls it left), the snap shortcut key cap is centred, and the try-it box no longer has a resize handle.
-
 - Feature: dictate a list by voice. Say "bullet point milk bullet point eggs bullet point bread" and flow types a bulleted list, one item per line ("- Milk", "- Eggs", "- Bread"); say "first buy milk second call mom third pay rent" or "number one milk, number two eggs, number three bread" and it types a numbered one ("1. Buy milk", "2. Call mom", "3. Pay rent"). Words before the list, like "groceries", stay on their own line above it. On the device, with clean up text on. Ordinary speech stays words: "first of all", "at first", "the first thing", "add a bullet point" and a single "bullet point" are typed as said, and a numbered list only starts at the beginning of the dictation, a line or a sentence. A snippet's saved text is still typed exactly as written.
-
 - Fix: if flow's page can't load your dictation history, it says so (couldn't load history) instead of showing "nothing dictated yet", which looked as if every dictation were gone. When the history loads again, the message goes away, and a failed reload keeps the dictations already shown.
-
 - Fix: dictating into an empty prompt box no longer keeps the box's grey hint as text. In Orca and other apps built on TipTap or similar web editors, echo used to type your words in front of the hint ("hello thereAsk Claude to do anything"); now the hint goes away and only your words land. echo recognizes the hint by itself, not by app: a value that is only the box's placeholder, label or invisible markers, or a box marked empty by its editor, is never rewritten, and your words go in at the caret instead. Text you already typed is never removed.
 
 ## 0.4.18 (2026-12-16)
