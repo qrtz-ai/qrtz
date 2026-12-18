@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: opening an app no longer repeats its name above the icon, and the close mark doesn't light up as the page opens. When flow can't load your dictation history the first time, it says so once, with the reason and try again, instead of the same words at the top and in the middle. Snap's opts won't add a blank app or one already listed, and the note about apps it leaves alone no longer ends with one word on the next line. On qrtz's opts, permissions and backup use a label with a quieter line under it, like the other rows.
+
 ## 0.4.19 (2026-12-17)
 
 - Fix: when flow's page can't load your dictation history, that message has a try again button, so you don't have to leave the page and come back. On the apps page, snap says built in in the same right-hand spot as flow, nano and ctrl. In first-run setup, the flow card's name sits in the middle like the others (the info mark no longer pulls it left), the snap shortcut key cap is centred, and the try-it box no longer has a resize handle.
