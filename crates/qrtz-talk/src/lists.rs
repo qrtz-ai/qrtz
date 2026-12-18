@@ -203,6 +203,20 @@ fn assemble(intro: &str, items: &[String], numbered: bool) -> String {
     out
 }
 
+/// Words that never end a list item: immediately before a cue (spaces only) they always start a noun phrase
+/// ("the second option", "a bullet point", "my third draft", "per second"). Lowercase "a" only, so "plan A"
+/// can still end an item ("First plan A second plan B third plan C").
+fn is_dangling_determiner(text: &str, w: Word) -> bool {
+    let raw = &text[w.start..w.end];
+    if raw == "a" {
+        return true;
+    }
+    matches!(
+        lower(text, w).as_str(),
+        "the" | "an" | "my" | "your" | "our" | "their" | "its" | "every" | "per"
+    )
+}
+
 /// Bullet cues: (first word, words in the cue) for each valid cue.
 fn bullet_cues(text: &str, words: &[Word]) -> Vec<(usize, usize)> {
     let mut cues = Vec::new();
@@ -219,13 +233,17 @@ fn bullet_cues(text: &str, words: &[Word]) -> Vec<(usize, usize)> {
                 })
         });
         if let Some(cue) = hit {
-            // Only the first cue can be a noun phrase ("add a bullet point"): a later cue follows the item before it,
-            // which may end in "one" or "first" ("bullet point one bullet point two").
-            let prev_ok = !cues.is_empty()
-                || k == 0
-                || !NOT_BEFORE_BULLET.contains(&lower(text, words[k - 1]).as_str())
-                // A determiner right before, with only spaces between, makes a noun phrase.
-                || !text[words[k - 1].end..words[k].start].chars().all(|c| c == ' ');
+            // A determiner right before, with only spaces between, makes a noun phrase ("add a bullet point",
+            // "check the bullet point list"). Words that can end an item ("one", "first", "that", "her", "A")
+            // are still allowed before a later cue ("bullet point one bullet point two").
+            let space_before = k > 0 && text[words[k - 1].end..words[k].start].chars().all(|c| c == ' ');
+            let prev_ok = if !space_before {
+                true
+            } else if cues.is_empty() {
+                !NOT_BEFORE_BULLET.contains(&lower(text, words[k - 1]).as_str())
+            } else {
+                !is_dangling_determiner(text, words[k - 1])
+            };
             if prev_ok {
                 cues.push((k, cue.len()));
             }
@@ -303,10 +321,16 @@ fn numbered(text: &str, words: &[Word]) -> Option<String> {
         {
             continue;
         }
+        // First cue must itself have an item and not be a noun phrase ("first of all", "first time").
+        if !ordinal_after_ok(text, words, k, len) {
+            continue;
+        }
         let mut run = vec![(k, len)];
         let mut want = 2;
         for &(k2, len2, n2) in &cands[ci + 1..] {
-            if n2 == want {
+            // Skip non-cue ordinals ("a second", "the second option", "second time", "came second") so they
+            // neither split ordinary prose nor steal a slot from the real "Second," cue later in the dictation.
+            if n2 == want && valid_later_cue(text, words, k2, len2) {
                 run.push((k2, len2));
                 want += 1;
             }
@@ -317,32 +341,7 @@ fn numbered(text: &str, words: &[Word]) -> Option<String> {
         let mut items = Vec::new();
         let mut ok = true;
         for (n, &(k, len)) in run.iter().enumerate() {
-            let after = k + len;
-            // A cue at the very end has no item.
-            if after >= words.len() {
-                ok = false;
-                break;
-            }
-            let next_word = lower(text, words[after]);
-            let gap = &text[words[after - 1].end..words[after].start];
-            if NOT_AFTER_ORDINAL.contains(&next_word.as_str()) && gap.chars().all(|c| c == ' ') {
-                ok = false;
-                break;
-            }
-            // An ordinal cue preceded by a sentence word ("came second") isn't a cue.
-            if n > 0
-                && k > 0
-                && NOT_BEFORE_ORDINAL.contains(&lower(text, words[k - 1]).as_str())
-                && text[words[k - 1].end..words[k].start].chars().all(|c| c == ' ')
-                && matches!(
-                    lower(text, words[k - 1]).as_str(),
-                    "came" | "finished" | "placed" | "ranked" | "tied" | "at"
-                )
-            {
-                ok = false;
-                break;
-            }
-            let from = words[after - 1].end;
+            let from = words[k + len - 1].end;
             let to = run.get(n + 1).map_or(text.len(), |&(next, _)| words[next].start);
             let item = item_text(&text[from..to]);
             if item.is_empty() || !item.chars().any(char::is_alphanumeric) {
@@ -358,19 +357,50 @@ fn numbered(text: &str, words: &[Word]) -> Option<String> {
     None
 }
 
+fn ordinal_after_ok(text: &str, words: &[Word], k: usize, len: usize) -> bool {
+    let after = k + len;
+    if after >= words.len() {
+        return false;
+    }
+    let next_word = lower(text, words[after]);
+    let gap = &text[words[after - 1].end..words[after].start];
+    !(NOT_AFTER_ORDINAL.contains(&next_word.as_str()) && gap.chars().all(|c| c == ' '))
+}
+
+/// Whether a later numbered cue (2, 3, …) is a real list cue rather than prose ("the second option",
+/// "wait a second", "second time", "came second").
+fn valid_later_cue(text: &str, words: &[Word], k: usize, len: usize) -> bool {
+    if !ordinal_after_ok(text, words, k, len) {
+        return false;
+    }
+    if k > 0 && text[words[k - 1].end..words[k].start].chars().all(|c| c == ' ') {
+        if is_dangling_determiner(text, words[k - 1]) {
+            return false;
+        }
+        if matches!(
+            lower(text, words[k - 1]).as_str(),
+            "came" | "finished" | "placed" | "ranked" | "tied" | "at"
+        ) {
+            return false;
+        }
+    }
+    true
+}
+
+fn contains_ascii_ci(haystack: &[u8], needle: &[u8]) -> bool {
+    haystack
+        .windows(needle.len())
+        .any(|w| w.eq_ignore_ascii_case(needle))
+}
+
 /// The dictation with a spoken list laid out as list lines, or unchanged when it isn't one (see the module doc).
 pub fn spoken_lists(text: &str) -> String {
     let bytes = text.as_bytes();
-    let maybe_bullets = bytes.windows(6).any(|w| w.eq_ignore_ascii_case(b"bullet"));
-    let lower_text = if maybe_bullets {
-        String::new()
-    } else {
-        text.to_lowercase()
-    };
+    let maybe_bullets = contains_ascii_ci(bytes, b"bullet");
     let maybe_numbered = !maybe_bullets
-        && (lower_text.contains("first")
-            || lower_text.contains("number one")
-            || lower_text.contains("number 1"));
+        && (contains_ascii_ci(bytes, b"first")
+            || contains_ascii_ci(bytes, b"number one")
+            || contains_ascii_ci(bytes, b"number 1"));
     if !maybe_bullets && !maybe_numbered {
         return text.to_owned();
     }
@@ -547,5 +577,85 @@ mod more_tests {
         ] {
             assert_eq!(spoken_lists(t), t, "{t:?}");
         }
+    }
+
+    #[test]
+    fn determiner_noun_phrases_never_split_later_cues() {
+        for t in [
+            "First, check the second option and the third option.",
+            "First, give me a second to check a third option.",
+            "First, review my second draft and your third draft.",
+            "First, update our second server and their third server.",
+            "First, inspect its second layer and every third line.",
+            "First, measure requests per second and an eighth of the load.",
+            "First, wait a second before calling the third vendor.",
+            "First, I bought a second monitor and a third cable.",
+            "Number one, check the number two option and the number three option.",
+            "Bullet point check the bullet point list.",
+            "Bullet point fix a bullet point in the docs.",
+            "Bullet point update my bullet point style.",
+            "Bullet point read our new bullet guide.",
+            "Bullet point review every next bullet item.",
+        ] {
+            assert_eq!(spoken_lists(t), t, "{t:?}");
+        }
+    }
+
+    #[test]
+    fn non_cue_ordinals_and_bullets_inside_a_real_list_do_not_steal_slots() {
+        assert_eq!(
+            spoken_lists(
+                "First, wait a second and check the logs. Second, restart the server. Third, notify the team."
+            ),
+            "1. Wait a second and check the logs\n2. Restart the server\n3. Notify the team"
+        );
+        assert_eq!(
+            spoken_lists("First, review the second draft. Second, update the docs. Third, ship it."),
+            "1. Review the second draft\n2. Update the docs\n3. Ship it"
+        );
+        assert_eq!(
+            spoken_lists("First, check the second time it ran. Second, fix the bug. Third, deploy."),
+            "1. Check the second time it ran\n2. Fix the bug\n3. Deploy"
+        );
+        assert_eq!(
+            spoken_lists("First, we came second in the race. Second, we trained harder. Third, we won."),
+            "1. We came second in the race\n2. We trained harder\n3. We won"
+        );
+        assert_eq!(
+            spoken_lists("First, buy milk. Second, call mom. Third, pay rent. Wait a fourth second."),
+            "1. Buy milk\n2. Call mom\n3. Pay rent. Wait a fourth second"
+        );
+        assert_eq!(
+            spoken_lists("First, buy milk. Second, call mom. Third, pay rent. And that's the fourth."),
+            "1. Buy milk\n2. Call mom\n3. Pay rent. And that's the fourth"
+        );
+        assert_eq!(
+            spoken_lists("Bullet point fix the bullet point in the docs. Bullet point ship it."),
+            "- Fix the bullet point in the docs\n- Ship it"
+        );
+    }
+
+    #[test]
+    fn items_ending_in_pronouns_or_uppercase_a_still_split() {
+        assert_eq!(
+            spoken_lists("First call her second pay rent third sleep."),
+            "1. Call her\n2. Pay rent\n3. Sleep"
+        );
+        assert_eq!(
+            spoken_lists("First fix that second check this third ship it."),
+            "1. Fix that\n2. Check this\n3. Ship it"
+        );
+        assert_eq!(
+            spoken_lists("First plan A second plan B third plan C."),
+            "1. Plan A\n2. Plan B\n3. Plan C"
+        );
+        assert_eq!(
+            spoken_lists("Bullet point check plan A bullet point check plan B."),
+            "- Check plan A\n- Check plan B"
+        );
+        assert_eq!(
+            spoken_lists("Bullet point fix that bullet point call her."),
+            "- Fix that\n- Call her"
+        );
     }
 }
