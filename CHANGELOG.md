@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Feature: say the punctuation, anywhere. Say "hi Sarah comma can we meet tomorrow question mark" and flow types "Hi Sarah, can we meet tomorrow?"; "period" or "full stop", "colon", "semicolon", "dash", quotes, parentheses and brackets, "all caps", "caps on" and "caps off", "new line" and "new paragraph" become what you said. On the device, with clean up text on. Turn it off with say punctuation in flow's opts. Ordinary speech stays words: "a comma", "the trial period", "a period of time", "grace period", "a big question mark", "a colon", "a dash of salt", "mad dash" and "a new line of products" are typed as said. A snippet's saved text is still typed exactly as written.
+
 ## 0.4.19 (2026-12-17)
 
 - Fix: when flow's page can't load your dictation history, that message has a try again button, so you don't have to leave the page and come back. On the apps page, snap says built in in the same right-hand spot as flow, nano and ctrl. In first-run setup, the flow card's name sits in the middle like the others (the info mark no longer pulls it left), the snap shortcut key cap is centred, and the try-it box no longer has a resize handle.

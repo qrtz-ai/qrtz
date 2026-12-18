@@ -13,6 +13,9 @@ pub struct TalkConfig {
     /// `talk.autoCleanup`: the on-device rules. There is no LLM cleanup (ADR 0071); an old config's `aiCleanup`,
     /// `cleanupModel` and `cleanupTimeoutMs` are ignored here (qrtz-app's loader drops them).
     pub auto_cleanup: bool,
+    /// `talk.sayPunctuation` (QRT-458): spoken "comma", "period", "open quote" and the rest become marks. On by
+    /// default. Only applies when [`Self::auto_cleanup`] is on; off leaves those words as words.
+    pub say_punctuation: bool,
     pub auto_insert: bool,
     pub restore_clipboard: bool,
     pub save_history: bool,
@@ -48,6 +51,7 @@ impl TalkConfig {
             warm_mic: b("warmMic", false),
             pre_roll_ms: t["preRollMs"].as_i64().unwrap_or(300).clamp(0, 2000),
             auto_cleanup: b("autoCleanup", true),
+            say_punctuation: b("sayPunctuation", true),
             auto_insert: b("autoInsert", true),
             restore_clipboard: b("restoreClipboard", true),
             save_history: b("saveHistory", true),
@@ -88,6 +92,14 @@ mod tests {
         assert_eq!(m(json!("standard")), "standard");
         assert_eq!(m(json!("bogus")), "standard");
         assert_eq!(m(json!(true)), "standard");
+    }
+
+    /// QRT-458: say punctuation is on unless the config turns it off. Missing means on.
+    #[test]
+    fn say_punctuation_defaults_on_and_can_be_turned_off() {
+        assert!(TalkConfig::from_app_config(&json!({})).say_punctuation);
+        assert!(TalkConfig::from_app_config(&json!({"talk": {"sayPunctuation": true}})).say_punctuation);
+        assert!(!TalkConfig::from_app_config(&json!({"talk": {"sayPunctuation": false}})).say_punctuation);
     }
 
     /// QRT-426: snippets come from `talk.snippets`; none by default.
