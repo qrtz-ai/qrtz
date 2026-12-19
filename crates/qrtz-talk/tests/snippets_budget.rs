@@ -181,4 +181,42 @@ fn cleanup_then_snippets_fits_the_budget_on_a_long_dictation() {
     assert!(out.matches("SHIP-IT").count() >= 2, "{out}");
     assert!(out.matches("https://qrtz.ai/docs/setup").count() >= 2, "{out}");
     assert_fits_budget(&text, &firing, " (firing cues)");
+
+    repeated_caps_on_with_no_caps_off_fits_the_budget();
+}
+
+/// ADR 0264: "caps on" with no "caps off" used to rescan the rest of the text for every "caps on" (quadratic,
+/// ~43 ms on 20k chars of "caps on "). The "caps off" positions are now found once, so spoken punctuation stays
+/// linear and within the 2 ms budget on that input. Only spoken punctuation is timed: cleanup alone already takes
+/// ~4 ms on 20k chars, which is far longer than any dictation.
+fn repeated_caps_on_with_no_caps_off_fits_the_budget() {
+    let ceiling = if cfg!(debug_assertions) {
+        BUDGET_MS * DEBUG_FACTOR
+    } else {
+        BUDGET_MS
+    };
+    for unit in ["caps on ", "caps on hello ", "Caps on, "] {
+        let text = unit.repeat(20_000 / unit.len());
+        for _ in 0..5 {
+            std::hint::black_box(spoken_punctuation(std::hint::black_box(&text)));
+        }
+        let mut ms: Vec<f64> = (0..41)
+            .map(|_| {
+                let t = Instant::now();
+                std::hint::black_box(spoken_punctuation(std::hint::black_box(&text)));
+                t.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        ms.sort_by(f64::total_cmp);
+        let median = ms[ms.len() / 2];
+        println!(
+            "spoken punctuation on {} chars of {unit:?}: median {median:.3} ms, max {:.3} ms (ceiling {ceiling} ms)",
+            text.len(),
+            ms[ms.len() - 1]
+        );
+        assert!(
+            median <= ceiling,
+            "repeated {unit:?} took {median:.3} ms (median); budget {ceiling} ms"
+        );
+    }
 }

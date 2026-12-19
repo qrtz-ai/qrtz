@@ -180,6 +180,9 @@ const DASH_AFTER: &[&str] = &[
     "back", "forward", "into", "through", "around", "down", "up",
 ];
 
+/// ADR 0264: "dash to the store", "dash separated values" name the dash or the run, not the mark.
+const DASH_NOUN_AFTER: &[&str] = &["to", "separated"];
+
 /// "a new line of products", "our new line", "write a new paragraph". Wider than cleanup's determiner list
 /// on purpose: cleanup already turned the real commands into breaks, so anything still spelled out is a noun.
 const NEW_BEFORE: &[&str] = &[
@@ -523,18 +526,23 @@ fn is_digits(word: &str) -> bool {
     !word.is_empty() && word.bytes().all(|b| b.is_ascii_digit())
 }
 
-fn find_caps_off(text: &str, words: &[Word], from: usize) -> bool {
-    let mut k = from;
-    while k + 1 < words.len() {
+/// Where the last unguarded "caps off" sits, found in one backward pass (ADR 0264). Scanning forward from every
+/// unmatched "caps on" was quadratic: 20k chars of "caps on " took ~43 ms.
+fn last_caps_off(text: &str, words: &[Word]) -> Option<usize> {
+    for k in (0..words.len().saturating_sub(1)).rev() {
         if words_match(text, words, k, &["caps", "off"]) {
             let guarded = k > 0 && is_in(at(text, words, k - 1), DETERMINERS);
             if !guarded {
-                return true;
+                return Some(k);
             }
         }
-        k += 1;
     }
-    false
+    None
+}
+
+/// Is there an unguarded "caps off" at or after the given word index?
+fn find_caps_off(last: Option<usize>, from: usize) -> bool {
+    last.is_some_and(|k| k >= from)
 }
 
 fn lexical_command_at(text: &str, words: &[Word], i: usize) -> bool {
@@ -572,7 +580,14 @@ fn bump_depth(kind: Kind, depth: &mut Depth) {
     }
 }
 
-fn refused(text: &str, words: &[Word], i: usize, cmd: &Command, depth: Depth) -> bool {
+fn refused(
+    text: &str,
+    words: &[Word],
+    i: usize,
+    cmd: &Command,
+    depth: Depth,
+    caps_off: &dyn Fn() -> Option<usize>,
+) -> bool {
     let n = cmd.words.len();
     if hyphen_glued(text, words, i, n) {
         return true;
@@ -594,17 +609,23 @@ fn refused(text: &str, words: &[Word], i: usize, cmd: &Command, depth: Depth) ->
         | Kind::CloseBracket => prev.is_some_and(|p| is_in(p, DETERMINERS)),
         Kind::AllCaps => match next {
             None => true,
-            Some(w) if is_in(w, ALL_CAPS_NEXT_REFUSE) || lexical_command_at(text, words, after) => true,
+            Some(w)
+                if is_in(w, ALL_CAPS_NEXT_REFUSE)
+                    || word_eq(w, "please")
+                    || lexical_command_at(text, words, after) =>
+            {
+                true
+            }
             _ => prev.is_some_and(|p| is_in(p, DETERMINERS) || is_in(p, ALL_CAPS_BEFORE)),
         },
         Kind::CapsOn => {
             prev.is_some_and(|p| is_in(p, DETERMINERS) || is_in(p, ALL_CAPS_BEFORE))
-                || !find_caps_off(text, words, after)
+                || !find_caps_off(caps_off(), after)
         }
         Kind::CapsOff => true,
         Kind::Dash => {
-            prev.is_some_and(|p| mark_before(p) || is_in(p, DASH_BEFORE))
-                || next.is_some_and(|w| is_in(w, DASH_AFTER))
+            prev.is_some_and(|p| mark_before(p) || is_in(p, DASH_BEFORE) || word_eq(p, "hyphen"))
+                || next.is_some_and(|w| is_in(w, DASH_AFTER) || is_in(w, DASH_NOUN_AFTER))
         }
         Kind::Period => {
             if prev.is_some_and(|p| mark_before(p) || is_in(p, PERIOD_BEFORE))
@@ -620,17 +641,27 @@ fn refused(text: &str, words: &[Word], i: usize, cmd: &Command, depth: Depth) ->
         }
         Kind::Colon => {
             prev.is_some_and(|p| mark_before(p) || word_eq(p, "semi"))
-                || next.is_some_and(|w| is_in(w, COLON_AFTER))
+                || next.is_some_and(|w| is_in(w, COLON_AFTER) || word_eq(w, "separated"))
         }
-        Kind::Comma => prev.is_some_and(|p| mark_before(p) || is_in(p, &["serial", "oxford"])),
+        Kind::Comma => {
+            prev.is_some_and(|p| mark_before(p) || is_in(p, &["serial", "oxford"]))
+                || next.is_some_and(|w| word_eq(w, "separated"))
+        }
         Kind::Question | Kind::Exclaim => {
             prev.is_some_and(|p| mark_before(p) || is_digits(p)) || copula_there(text, words, i)
         }
-        Kind::Semi => prev.is_some_and(mark_before),
+        Kind::Semi => prev.is_some_and(mark_before) || next.is_some_and(|w| word_eq(w, "separated")),
     }
 }
 
-fn match_command(text: &str, words: &[Word], i: usize, shout: bool, depth: Depth) -> Option<(usize, Kind)> {
+fn match_command(
+    text: &str,
+    words: &[Word],
+    i: usize,
+    shout: bool,
+    depth: Depth,
+    caps_off: &dyn Fn() -> Option<usize>,
+) -> Option<(usize, Kind)> {
     for cmd in COMMANDS {
         if !words_match(text, words, i, cmd.words) {
             continue;
@@ -641,7 +672,7 @@ fn match_command(text: &str, words: &[Word], i: usize, shout: bool, depth: Depth
             }
             continue;
         }
-        if refused(text, words, i, cmd, depth) {
+        if refused(text, words, i, cmd, depth, caps_off) {
             continue;
         }
         return Some((cmd.words.len(), cmd.kind));
@@ -737,8 +768,11 @@ pub fn spoken_punctuation(text: &str) -> String {
     let mut shout_once = false;
     let mut pending = Pending::None;
     let mut depth = Depth::default();
+    // ADR 0264: the "caps off" positions are found once, and only if some "caps on" asks for them.
+    let caps_off = std::cell::OnceCell::new();
+    let caps_off = || *caps_off.get_or_init(|| last_caps_off(text, &words));
     while i < words.len() {
-        if let Some((n, kind)) = match_command(text, &words, i, shout, depth) {
+        if let Some((n, kind)) = match_command(text, &words, i, shout, depth, &caps_off) {
             push_gap(&mut out, &text[cursor..words[i].start], pending, true);
             pending = Pending::None;
             match kind {
@@ -1059,5 +1093,82 @@ mod tests {
     fn a_long_dictation_with_no_command_is_returned_as_is() {
         let t = "we should ship the release on friday and tell everyone ".repeat(80);
         assert_eq!(p(&t), t);
+    }
+
+    /// ADR 0264: ordinary speech that QRT-458 turned into marks stays as spoken.
+    #[test]
+    fn ordinary_speech_with_mark_words_stays_words() {
+        // False-positive vectors: the words are the noun, the verb or a request, not the mark.
+        for t in [
+            "dash to the store",
+            "dash to the store.",
+            "please dash to the store",
+            "dash to the finish line",
+            "100 meter dash to the finish",
+            "hyphen dash",
+            "a hyphen dash",
+            "use hyphen dash underscore",
+            "hyphen dash.",
+            "dash separated values",
+            "dash separated",
+            "space dash separated",
+            "all caps please",
+            "all caps please.",
+            "make the title all caps please",
+            "the password is all caps please",
+            "all caps please and thank you",
+            "colon separated",
+            "colon separated values",
+            "names colon separated",
+            "colon separated by commas",
+            "Colon separated values",
+            "semicolon separated",
+            "semicolon separated list",
+            "semi colon separated",
+            "semi colon separated values",
+            "comma separated",
+            "comma separated list",
+            "comma separated values",
+        ] {
+            assert_eq!(p(t), t, "{t:?}");
+        }
+    }
+
+    /// ADR 0264: the real marks next to those words still become marks (positive vectors).
+    #[test]
+    fn marks_beside_the_new_guards_still_convert() {
+        for (t, want) in [
+            ("hello dash world", "hello — world"),
+            ("dash world", "— world"),
+            ("hello em dash world", "hello — world"),
+            ("I need to dash home", "I need to dash home"),
+            ("we dash to the store", "we dash to the store"),
+            ("note dash see below", "note — see below"),
+            ("all caps hello", "HELLO"),
+            ("all caps stop", "STOP"),
+            ("say all caps yes please", "say YES please"),
+            ("put it in all caps please", "put it in all caps please"),
+            ("note colon the following", "note: the following"),
+            ("note colon separate the files", "note: separate the files"),
+            ("plan colon ship it", "plan: ship it"),
+            ("ingredients colon flour comma sugar", "ingredients: flour, sugar"),
+            ("ready semicolon go", "ready; go"),
+            ("ready semi colon go", "ready; go"),
+            ("eggs comma milk comma and bread", "eggs, milk, and bread"),
+            ("the values are comma separated", "the values are comma separated"),
+        ] {
+            assert_eq!(p(t), want, "{t:?}");
+        }
+    }
+
+    /// ADR 0264: "caps off" before a later "caps on" doesn't open it; one after does; a guarded one doesn't.
+    #[test]
+    fn caps_on_looks_only_forward_for_caps_off() {
+        assert_eq!(p("caps off caps on hello"), "caps off caps on hello");
+        assert_eq!(p("caps off then caps on hello caps off"), "caps off then HELLO");
+        assert_eq!(p("caps on hello the caps off"), "caps on hello the caps off");
+        assert_eq!(p("caps on caps on hello caps off"), "HELLO");
+        assert_eq!(p("caps on hello caps off caps on world"), "HELLO caps on world");
+        assert_eq!(p("caps off"), "caps off");
     }
 }
