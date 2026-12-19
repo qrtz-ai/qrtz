@@ -592,6 +592,15 @@ fn refused(
     if hyphen_glued(text, words, i, n) {
         return true;
     }
+    // ADR 0265: a mark word right after a mark the recogniser already wrote ("end, question mark",
+    // "Really? Question mark.", "Done. Period") stays a word; converting it typed ",?", "??" or "..".
+    if matches!(
+        cmd.kind,
+        Kind::Comma | Kind::Period | Kind::Question | Kind::Exclaim | Kind::Colon | Kind::Semi
+    ) && written_mark_before(text, words, i)
+    {
+        return true;
+    }
     let prev = prev(text, words, i);
     let after = i + n;
     let next = words.get(after).map(|_| at(text, words, after));
@@ -749,6 +758,35 @@ fn push_dash(out: &mut String) {
         out.push(' ');
     }
     out.push('\u{2014}');
+}
+
+/// ADR 0265: abbreviations whose "." is not a sentence end (cleanup's ADR 0120 list, plus a few more).
+const DOTTED_ABBREVIATIONS: &[&str] = &[
+    "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "approx", "inc", "ltd", "corp", "mt",
+    "dept", "ave", "blvd", "fig", "no", "vol",
+];
+
+/// ADR 0265: the gap between the previous word (or the start) and the command holds a mark the recogniser wrote:
+/// `,` `.` `?` `!` `;` `:` or `…`, or a "." that ends a sentence. A "." after a single letter ("p.m.", "U.S.",
+/// "J. R."), a number, or a known abbreviation ("etc.", "Dr.", "No.") belongs to that token, so
+/// "at 9 a.m. comma sharp" still becomes "at 9 a.m., sharp".
+fn written_mark_before(text: &str, words: &[Word], i: usize) -> bool {
+    let from = i.checked_sub(1).map_or(0, |j| words[j].end);
+    let gap = &text[from..words[i].start];
+    if gap.contains([',', '?', '!', ';', ':', '\u{2026}']) {
+        return true;
+    }
+    if !gap.contains('.') {
+        return false;
+    }
+    let Some(j) = i.checked_sub(1) else {
+        return true;
+    };
+    let prev = at(text, words, j);
+    let dotted_token = prev.chars().count() == 1
+        || prev.chars().all(|c| c.is_ascii_digit())
+        || is_in(prev, DOTTED_ABBREVIATIONS);
+    !dotted_token
 }
 
 /// The dictation with spoken punctuation replaced by marks (see the module doc).
@@ -1170,5 +1208,96 @@ mod tests {
         assert_eq!(p("caps on caps on hello caps off"), "HELLO");
         assert_eq!(p("caps on hello caps off caps on world"), "HELLO caps on world");
         assert_eq!(p("caps off"), "caps off");
+    }
+
+    /// ADR 0265: a mark word right after a mark the recogniser already wrote stays a word (false positives:
+    /// converting typed ",?", ",,", "??", ".." or ".,").
+    #[test]
+    fn a_mark_word_after_a_written_mark_stays_a_word() {
+        for t in [
+            "What do I add at the end, question mark",
+            "What do I add at the end, question mark.",
+            "Really, question mark",
+            "Is it done, question mark",
+            "Stop, period",
+            "Thanks, period",
+            "Yes, full stop",
+            "First, comma second",
+            "Dear Sir, comma I am writing.",
+            "Apples, comma, bananas",
+            "Note, colon see below.",
+            "Item, semicolon next",
+            "Hello; comma world",
+            "Hello: colon world",
+            "See below; colon details.",
+            "Really? Question mark.",
+            "Is it over? Period.",
+            "Are we done? Full stop.",
+            "Which one is it? Comma or period.",
+            "Really? Exclamation point.",
+            "Done. Period",
+            "Done. Period.",
+            "Hello. Comma world.",
+            "Okay. Comma. Next.",
+            "Stop. Full stop.",
+            "Okay. Question mark.",
+            "Wow! Exclamation point.",
+            "Yes! Period.",
+            "Wait... comma what.",
+            "Done... Comma next.",
+            "U.S., comma",
+        ] {
+            assert_eq!(p(t), t, "{t:?}");
+        }
+    }
+
+    /// ADR 0265: spoken marks after a plain word, a quote, or a dotted abbreviation / initial still convert, and
+    /// breaks, caps, quotes and dashes after a written mark still work (positive vectors).
+    #[test]
+    fn marks_away_from_written_marks_still_convert() {
+        for (t, want) in [
+            (
+                "hi Sarah comma can we meet tomorrow question mark.",
+                "hi Sarah, can we meet tomorrow?",
+            ),
+            ("So, are you coming question mark", "So, are you coming?"),
+            ("Well, why not question mark", "Well, why not?"),
+            ("eggs comma milk comma and bread", "eggs, milk, and bread"),
+            ("see you period thanks", "see you. Thanks"),
+            ("Are you there question mark", "Are you there?"),
+            ("she said \"hi\" comma bye", "she said \"hi\", bye"),
+            (
+                "she said open quote hello close quote comma then left",
+                "she said \"hello\", then left",
+            ),
+            ("Meet at 3 p.m. comma then leave.", "Meet at 3 p.m., then leave."),
+            ("at 9 a.m. comma sharp", "at 9 a.m., sharp"),
+            ("The U.S. comma Canada.", "The U.S., Canada."),
+            ("e.g. comma this.", "e.g., this."),
+            ("i.e. comma that.", "i.e., that."),
+            ("Ph.D. comma", "Ph.D.,"),
+            ("J. R. comma", "J. R.,"),
+            ("etc. comma more", "etc., more"),
+            ("approx. comma", "approx.,"),
+            ("No. 5 comma please.", "No. 5, please."),
+            ("See fig. 2 comma then.", "See fig. 2, then."),
+            (
+                "Bring snacks, drinks, etc. question mark.",
+                "Bring snacks, drinks, etc.?",
+            ),
+            ("St. Louis comma Missouri.", "St. Louis, Missouri."),
+            ("google.com period", "google.com."),
+            ("qrtz.ai comma docs", "qrtz.ai, docs"),
+            ("3.5 period", "3.5."),
+            ("Wait, new line please", "Wait,\nplease"),
+            ("Done, new paragraph next", "Done,\n\nNext"),
+            ("Great. All caps yes.", "Great. YES."),
+            ("Stop. Caps on go caps off.", "Stop. GO."),
+            ("She left. Open quote bye close quote.", "She left. \"bye\"."),
+            ("Hi. Dash there.", "Hi. — there."),
+            ("Hello, dash world", "Hello, — world"),
+        ] {
+            assert_eq!(p(t), want, "{t:?}");
+        }
     }
 }
