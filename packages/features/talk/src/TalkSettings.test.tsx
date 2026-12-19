@@ -72,6 +72,10 @@ describe("echo's own settings (ADR 0146 M1.4)", () => {
     await settle();
     expect(q('talk-settings')?.textContent).toContain('flow opts');
     expect(q('talk-show-pill')?.getAttribute('aria-checked')).toBe('true');
+    // QRT-458: say punctuation is on until turned off, and writes only that key.
+    expect(q('talk-say-punctuation')?.getAttribute('aria-checked')).toBe(
+      'true',
+    );
     // Nothing of nano's or the global settings here.
     expect(q('auto-record')).toBeNull();
     expect(q('modules-all')).toBeNull();
@@ -82,6 +86,14 @@ describe("echo's own settings (ADR 0146 M1.4)", () => {
     );
     expect(calls.some((c) => c.channel === 'config:set')).toBe(false);
     expect(q('talk-show-pill')?.getAttribute('aria-checked')).toBe('false');
+    await act(async () => q('talk-say-punctuation')!.click());
+    await settle();
+    expect(
+      calls.filter((c) => c.channel === 'module:set-settings').at(-1)?.req,
+    ).toEqual({ patch: { talk: { sayPunctuation: false } } });
+    expect(q('talk-say-punctuation')?.getAttribute('aria-checked')).toBe(
+      'false',
+    );
     await act(async () => q('talk-settings-close')!.click());
     expect(q('talk-settings')).toBeNull();
     expect(q('talk')).not.toBeNull();

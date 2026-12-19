@@ -476,6 +476,7 @@ test("talk: echo's own settings have a toggle for every automatic behaviour; eac
     ['talk-enabled', 'enabled'],
     ['talk-warm-mic', 'warmMic'],
     ['talk-auto-cleanup', 'autoCleanup'],
+    ['talk-say-punctuation', 'sayPunctuation'],
     ['talk-auto-insert', 'autoInsert'],
     ['talk-restore-clipboard', 'restoreClipboard'],
     ['talk-show-pill', 'showPill'],

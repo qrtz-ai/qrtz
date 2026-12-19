@@ -14,6 +14,7 @@ export default function TalkSettings() {
     toggleHotkey?: string;
     warmMic?: boolean;
     autoCleanup?: boolean;
+    sayPunctuation?: boolean;
     autoInsert?: boolean;
     restoreClipboard?: boolean;
     showPill?: boolean;
@@ -102,6 +103,13 @@ export default function TalkSettings() {
           talk.autoCleanup,
           true,
           (v) => set({ autoCleanup: v }),
+        )}
+        {toggle(
+          'say punctuation',
+          'talk-say-punctuation',
+          talk.sayPunctuation,
+          true,
+          (v) => set({ sayPunctuation: v }),
         )}
         {toggle(
           'insert into app',

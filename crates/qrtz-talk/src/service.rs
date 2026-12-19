@@ -10,6 +10,7 @@ use crate::config::TalkConfig;
 use crate::contract::*;
 use crate::emoji::spoken_emoji;
 use crate::lists::spoken_lists;
+use crate::punctuation::spoken_punctuation;
 use crate::snippets::expand_snippets;
 use crate::speech::{
     bound_final, drive, fail_error, max_rejects, start_error, HelperAsrSpeech, SessionCtl, TalkValidator,
@@ -1812,8 +1813,8 @@ impl TalkService {
             return own;
         }
         // QRT-426: a dictation (never a ctrl command) gets its snippets after cleanup, so the saved text is typed
-        // and kept in history exactly as written. QRT-449: spoken emoji first (cleanup on only). QRT-456: spoken
-        // lists before emoji.
+        // and kept in history exactly as written. QRT-449: spoken emoji (cleanup on only). QRT-456: spoken lists
+        // before emoji. QRT-458: spoken punctuation before lists, when say punctuation is on.
         let cleaned = CleanupResult {
             text: finished_text(&cleaned, &cfg),
             ..cleaned
@@ -1965,12 +1966,18 @@ impl TalkService {
 /// out, e.g. with history off); the oldest goes first.
 pub const MAX_SECURE_REFUSED: usize = 8;
 
-/// The text a dictation types after cleanup: spoken emoji ("fire emoji" → 🔥, QRT-449) when cleanup is on, then
-/// the snippets (QRT-426), so a snippet's saved text is never touched.
+/// The text a dictation types after cleanup: spoken punctuation (QRT-458, when say punctuation is on), then a
+/// spoken list (QRT-456) and spoken emoji ("fire emoji" → 🔥, QRT-449), when cleanup is on, then the snippets
+/// (QRT-426), so a snippet's saved text is never touched.
 fn finished_text(cleaned: &CleanupResult, cfg: &TalkConfig) -> String {
     let text = if cleaned.method == CleanupMethod::Rules {
+        let text = if cfg.say_punctuation {
+            spoken_punctuation(&cleaned.text)
+        } else {
+            cleaned.text.clone()
+        };
         // QRT-456: a spoken list ("bullet point …", "first … second … third …") laid out as list lines, then emoji.
-        spoken_emoji(&spoken_lists(&cleaned.text))
+        spoken_emoji(&spoken_lists(&text))
     } else {
         cleaned.text.clone()
     };

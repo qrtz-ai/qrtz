@@ -14679,6 +14679,7 @@
         "warmMic": false,
         "preRollMs": 300,
         "autoCleanup": true,
+        "sayPunctuation": true,
         "autoInsert": true,
         "restoreClipboard": true,
         "showPill": true,
@@ -14923,6 +14924,10 @@
               "default": true,
               "type": "boolean"
             },
+            "sayPunctuation": {
+              "default": true,
+              "type": "boolean"
+            },
             "autoInsert": {
               "default": true,
               "type": "boolean"
@@ -15078,6 +15083,7 @@
             "warmMic",
             "preRollMs",
             "autoCleanup",
+            "sayPunctuation",
             "autoInsert",
             "restoreClipboard",
             "showPill",

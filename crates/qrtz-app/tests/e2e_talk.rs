@@ -164,6 +164,7 @@ async fn talk_settings_has_a_key_for_every_automatic_behavior_and_show_pill_off_
         ("enabled", true),
         ("warmMic", false),
         ("autoCleanup", true),
+        ("sayPunctuation", true),
         ("autoInsert", true),
         ("restoreClipboard", true),
         ("showPill", true),

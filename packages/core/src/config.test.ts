@@ -115,8 +115,20 @@ describe('config', () => {
       },
     });
     expect(c.talk.autoCleanup).toBe(false);
+    expect(c.talk.sayPunctuation).toBe(true);
     for (const k of ['aiCleanup', 'cleanupModel', 'cleanupTimeoutMs'])
       expect(k in c.talk).toBe(false);
+  });
+
+  it('QRT-458: say punctuation is on unless turned off', () => {
+    expect(defaultConfig().talk.sayPunctuation).toBe(true);
+    expect(
+      loadConfig({ talk: { sayPunctuation: false } }).talk.sayPunctuation,
+    ).toBe(false);
+    expect(
+      applyConfigPatch(defaultConfig(), { talk: { sayPunctuation: false } })
+        .talk.sayPunctuation,
+    ).toBe(false);
   });
 
   it('an old config with the removed search model settings loads without them', () => {

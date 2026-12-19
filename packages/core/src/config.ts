@@ -95,6 +95,9 @@ export const ConfigSchema = z.object({
        * the text goes in as soon as the key is released (an old `aiCleanup` / `cleanupModel` /
        * `cleanupTimeoutMs` is dropped on load). */
       autoCleanup: z.boolean().default(true),
+      /** QRT-458: say "comma", "period", "open quote" and the rest, and flow types the mark. On by default,
+       * with clean up text. Off leaves those words as words. */
+      sayPunctuation: z.boolean().default(true),
       /** Type the text into the focused app when you let go. */
       autoInsert: z.boolean().default(true),
       /** Put your clipboard back after a paste-based insert. */
