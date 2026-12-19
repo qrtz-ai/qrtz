@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.20 (2026-12-18)
+
+- Fix: spoken lists no longer split ordinary sentences when a determiner like "the" or "a" comes before a later cue ("first, check the second option and the third option", "bullet point check the bullet point list"), and non-cue ordinals inside a real list like "wait a second" or "second time" no longer steal a slot from the real "Second" item.
+
 ## 0.4.19 (2026-12-17)
 
 - Fix: when flow's page can't load your dictation history, that message has a try again button, so you don't have to leave the page and come back. On the apps page, snap says built in in the same right-hand spot as flow, nano and ctrl. In first-run setup, the flow card's name sits in the middle like the others (the info mark no longer pulls it left), the snap shortcut key cap is centred, and the try-it box no longer has a resize handle.
