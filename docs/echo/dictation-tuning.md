@@ -3824,11 +3824,11 @@ determiners (`the`, lowercase `a`, `an`, `my`, `your`, `our`, `their`, `its`, `e
 building the run so they neither split prose nor steal a slot from the real `"Second,"` cue. The fast path drops
 `text.to_lowercase()` for zero-alloc ASCII window checks.
 
-| Run (release, 591 words, median of 41)               | Before (`f28fae6b`) | After (`5067319f`) |
-| ---------------------------------------------------- | ------------------- | ------------------ |
-| cleanup + lists + emoji + 100 near-miss cues         | 1.623 ms            | 1.605 ms           |
-| cleanup + lists + emoji + 100 firing cues            | 1.629 ms            | 1.587 ms           |
-| cleanup alone (495 words)                            | 0.567 ms            | 0.567 ms           |
+| Run (release, 591 words, median of 41)       | Before (`f28fae6b`) | After (`5067319f`) |
+| -------------------------------------------- | ------------------- | ------------------ |
+| cleanup + lists + emoji + 100 near-miss cues | 1.623 ms            | 1.605 ms           |
+| cleanup + lists + emoji + 100 firing cues    | 1.629 ms            | 1.587 ms           |
+| cleanup alone (495 words)                    | 0.567 ms            | 0.567 ms           |
 
 - **Examples:**
   - `"First, check the second option and the third option."`: `"1. Check the\n2. Option and the\n3. Option"` →
