@@ -1,3 +1,25 @@
+## 2026-12-18 — Echo cycle (≈6:01–6:45 PM PT, polish): spoken punctuation ordinary-speech guards + linear "caps off" (ADR 0264)
+
+- **Focus:** review of what changed on `origin/main` since the morning cycle (`246c7687` → `1db69460`): PR #32
+  (QRT-458, `punctuation.rs`, merged 5:41 PM PT) and PR #33 (QRT-464 design polish, Bobs). PR #32 put spoken
+  punctuation on the release path, so its two review follow-ups were the highest-value safe win.
+- **Landed:** "dash" before "to"/"separated" or after "hyphen" stays a word; "all caps" before "please" stays words;
+  "colon"/"semicolon"/"semi colon"/"comma" before "separated" stay words. The "caps off" lookup is one backward pass
+  (last unguarded "caps off") instead of a forward scan per "caps on". 29 false-positive + 18 positive vectors, 6
+  "caps off" lookup vectors, and a release budget check on 20k chars of repeated "caps on".
+- **Latency (release, median of 41):** full chain 591 words, near-miss **1.716 → 1.74 ms**, firing **1.710 → 1.73 ms**
+  (ceiling 2 ms). Spoken punctuation on 20k chars of "caps on ": **43–47 ms → ~1.1–1.55 ms**.
+- **Polish:** unchanged, **377/380** exact, edit distance **39** (0.28 % of 13716), regressions **0**, keep **0/689**.
+  Full chain output on all polish/cleanup vectors is byte-identical before and after.
+- **Found, not changed:** on the full chain QRT-458 rewrites 6 keep vectors (k87, k91, k93, k510, k512, k513), e.g.
+  "I have one question mark" → "I have one?". Needs a decision on QRT-458's scope (see ADR 0264).
+- **Pre-existing on origin/main, unrelated:** `hardening60` release fails 2 tests (cycle-59 oracle on
+  "exclamation point., there"; cleanup median 0.56–0.58 ms over the ADR 0199 0.5 ms ceiling). Same on `1db69460`.
+- **Suites:** qrtz-talk debug full suite green; release green except the two pre-existing hardening60 failures;
+  vitest 1670 passed / 6 skipped; `cargo fmt -p qrtz-talk --check` and `bun run lint` clean.
+- **Rejected:** "dash over"; "all caps" before now/only/everything/letters; "colon/comma delimited".
+- **SHAs:** code `33aed023`, docs (this commit).
+
 ## 2026-12-18 — Echo cycle (≈5:01–5:12 AM PT, polish): spoken lists refuse dangling determiners before later cues and skip non-cue ordinals (ADR 0263)
 
 - **Focus:** review of what changed on `origin/main` since the 2026-12-11 cycle (`44c3ddba` → `f28fae6b`, 0.4.19):
