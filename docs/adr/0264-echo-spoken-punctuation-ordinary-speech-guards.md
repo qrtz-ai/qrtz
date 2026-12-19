@@ -1,4 +1,5 @@
 # ADR 0264: Echo, spoken punctuation keeps ordinary "dash to", "hyphen dash", "all caps please" and
+
 "… separated" as words, and finds "caps off" in linear time
 
 - Status: accepted (echo cycle, 2026-12-18)

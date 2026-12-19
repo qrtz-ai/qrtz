@@ -3856,22 +3856,22 @@ building the run so they neither split prose nor steal a slot from the real `"Se
 PR #32 (QRT-458) merged at `1db69460` and put `spoken_punctuation` between cleanup and spoken lists. This cycle
 narrows it where ordinary speech was rewritten, and removes a quadratic scan.
 
-| Input                                   | Before (`1db69460`)  | After (`33aed023`)   |
-| --------------------------------------- | --------------------- | --------------------- |
-| `"dash to the store"`                   | `"— to the store"`    | unchanged             |
-| `"hyphen dash"`                         | `"hyphen —"`          | unchanged             |
-| `"all caps please"`                     | `"PLEASE"`            | unchanged             |
-| `"colon separated"`                     | `": separated"`       | unchanged             |
-| `"semicolon separated"`                 | `"; separated"`       | unchanged             |
-| `"comma separated list"`                | `", separated list"`  | unchanged             |
-| `"dash separated values"`               | `"— separated values"`| unchanged             |
-| `"hello dash world"`, `"all caps hello"` | marks / caps          | unchanged (still convert) |
+| Input                                    | Before (`1db69460`)    | After (`33aed023`)        |
+| ---------------------------------------- | ---------------------- | ------------------------- |
+| `"dash to the store"`                    | `"— to the store"`     | unchanged                 |
+| `"hyphen dash"`                          | `"hyphen —"`           | unchanged                 |
+| `"all caps please"`                      | `"PLEASE"`             | unchanged                 |
+| `"colon separated"`                      | `": separated"`        | unchanged                 |
+| `"semicolon separated"`                  | `"; separated"`        | unchanged                 |
+| `"comma separated list"`                 | `", separated list"`   | unchanged                 |
+| `"dash separated values"`                | `"— separated values"` | unchanged                 |
+| `"hello dash world"`, `"all caps hello"` | marks / caps           | unchanged (still convert) |
 
-| Run (release, median of 41)                                   | Before (`1db69460`) | After (`33aed023`) |
-| ------------------------------------------------------------- | ------------------- | ------------------ |
-| cleanup + punctuation + lists + emoji + 100 near-miss cues    | 1.716 ms            | 1.74 ms            |
-| cleanup + punctuation + lists + emoji + 100 firing cues       | 1.710 ms            | 1.73 ms            |
-| spoken punctuation, 20k chars of "caps on "                   | 43–47 ms            | ~1.1–1.55 ms       |
+| Run (release, median of 41)                                | Before (`1db69460`) | After (`33aed023`) |
+| ---------------------------------------------------------- | ------------------- | ------------------ |
+| cleanup + punctuation + lists + emoji + 100 near-miss cues | 1.716 ms            | 1.74 ms            |
+| cleanup + punctuation + lists + emoji + 100 firing cues    | 1.710 ms            | 1.73 ms            |
+| spoken punctuation, 20k chars of "caps on "                | 43–47 ms            | ~1.1–1.55 ms       |
 
 - **Polish:** unchanged, 377 / 380 exact, edit distance 39 (0.28 % of 13716), regressions 0, keep 0 / 689 (cleanup
   only). Full-chain output on all polish and cleanup vectors is byte-identical before and after.
@@ -3889,3 +3889,47 @@ narrows it where ordinary speech was rewritten, and removes a quadratic scan.
 3. Hold fn and say "all caps please" — it should type "All caps please." (before: "PLEASE.").
 4. Hold fn and say "colon separated values" — the words should stay (before: ": separated values").
 5. Hold fn and say "hi Sarah comma can we meet tomorrow question mark" — still "Hi Sarah, can we meet tomorrow?".
+
+## 84. 2026-12-18 night: spoken punctuation after a written mark stays words (ADR 0265, `ffbec4b8`)
+
+`origin/main` was still at `fac0db30`. Its `oxfmt --check` failure (ADR 0264 title wrap and the §83 tables) is
+fixed in this docs commit. ADR 0264 left 6 keep vectors rewritten by QRT-458 on the full chain; this cycle fixes
+the one whose rewrite is never right, k87.
+
+| Input                                             | Before (`fac0db30`)             | After (`ffbec4b8`)                                  |
+| ------------------------------------------------- | ------------------------------- | --------------------------------------------------- |
+| `"What do I add at the end, question mark"` (k87) | `"What do I add at the end,?"`  | `"What do I add at the end, question mark."`        |
+| `"First, comma second"`                           | `"First,, second"`              | unchanged                                           |
+| `"Dear Sir, comma I am writing"`                  | `"Dear Sir,, I am writing."`    | unchanged                                           |
+| `"Really? Question mark."`                        | `"Really??"`                    | unchanged                                           |
+| `"Done. Period"`                                  | `"Done.."`                      | unchanged                                           |
+| `"Hello. Comma world"`                            | `"Hello., world."`              | unchanged                                           |
+| `"at 9 a.m. comma sharp"`, `"etc. question mark"` | `"at 9 a.m., sharp"`, `"etc.?"` | unchanged (abbreviation dots are not sentence ends) |
+
+| Run (release, median of 41)                                | Before (`fac0db30`) | After (`ffbec4b8`) |
+| ---------------------------------------------------------- | ------------------- | ------------------ |
+| cleanup + punctuation + lists + emoji + 100 near-miss cues | 1.744 ms            | 1.753 ms           |
+| cleanup + punctuation + lists + emoji + 100 firing cues    | 1.728 ms            | 1.739 ms           |
+| spoken punctuation, 20k chars of "caps on "                | 1.52 ms             | 1.46 ms            |
+
+- **Polish:** unchanged, 377 / 380 exact, edit distance 39 (0.28 % of 13716), regressions 0, keep 0 / 689 (cleanup
+  only). On the full chain over all polish and cleanup vectors (2372 rows), the only output change is k87 and its
+  `cleanup.json` copy, both now equal to their expected text. Full-chain keep rewrites: 6 → 5.
+- **Still open (full chain):** k91 `"Open qrtz.ai question mark"`, k93 `"I have one question mark"`, k510
+  `"Stop at the adapter period"`, k512 `"Add a comma and finish period"`, k513 `"Write the word comma and stop period"`.
+  Each has a plausible reading as a dictated mark (see ADR 0265 rejected), so they wait for a decision on
+  QRT-458's scope.
+- **Lint:** `bun run lint` passes, including `oxfmt --check`.
+- **Pre-existing, unrelated:** `hardening60` release still fails 2 tests (cycle-59 oracle, cleanup median
+  0.56–0.57 ms over the ADR 0199 0.5 ms ceiling). Same on `fac0db30`.
+- **Path review:** capture, VAD/segmenting, model config, drain/final pass and insert unchanged. Note (Qrtz Nano):
+  vitest green, nothing broken.
+
+### Test on Jared's Mac
+
+1. `git pull` (main at or after `ffbec4b8`), build and run as usual, with clean up text and say punctuation on.
+2. Hold fn and say "What do I add at the end, question mark" — it should keep the words "question mark" (before:
+   "What do I add at the end,?").
+3. Hold fn and say "Dear Sir, comma I am writing" — it should not type a double comma.
+4. Hold fn and say "hi Sarah comma can we meet tomorrow question mark" — still "Hi Sarah, can we meet tomorrow?".
+5. Hold fn and say "meet at 3 p.m. comma then leave" — still "Meet at 3 p.m., then leave.".

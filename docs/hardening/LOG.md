@@ -1,3 +1,23 @@
+## 2026-12-18 — Echo cycle (≈7:01–7:45 PM PT, polish): spoken punctuation after a written mark stays words (ADR 0265)
+
+- **Focus:** `origin/main` unchanged since the evening cycle (`fac0db30`). Took ADR 0264's open finding: QRT-458
+  rewrites 6 keep vectors on the full chain. Also fixed the `oxfmt --check` failure on `fac0db30` (ADR 0264 title,
+  §83 tables).
+- **Landed:** in `spoken_punctuation`, comma, period / full stop, question mark, exclamation mark / point, colon and
+  semicolon stay words when the gap before them holds a written `,` `?` `!` `;` `:` `…`, or a sentence-ending `.`.
+  A `.` after a single letter, a number or a known abbreviation is not a sentence end, so "at 9 a.m. comma sharp"
+  still becomes "at 9 a.m., sharp". 31 false-positive + 31 positive vectors.
+- **Before/after:** "What do I add at the end, question mark" (k87): "What do I add at the end,?" → words kept.
+  "First, comma second": "First,, second" → words kept. "Really? Question mark.": "Really??" → words kept.
+- **Latency (release, median of 41):** full chain 591 words, near-miss **1.744 → 1.753 ms**, firing
+  **1.728 → 1.739 ms** (ceiling 2 ms).
+- **Polish:** unchanged, **377/380** exact, edit distance **39** (0.28 % of 13716), regressions **0**, keep **0/689**.
+  Full chain: only k87 (and its cleanup.json copy) changed, now correct; full-chain keep rewrites 6 → 5.
+- **Rejected:** dropping the spoken word when the mark is already written; treating every "." as a written mark;
+  guarding "one question mark"; guarding "question mark" after a domain; guarding trailing "period" after
+  stop/finish/adapter; refusing a mark word after another mark word.
+- **SHAs:** code `ffbec4b8`, docs (this commit).
+
 ## 2026-12-18 — Echo cycle (≈6:01–6:45 PM PT, polish): spoken punctuation ordinary-speech guards + linear "caps off" (ADR 0264)
 
 - **Focus:** review of what changed on `origin/main` since the morning cycle (`246c7687` → `1db69460`): PR #32
