@@ -662,6 +662,8 @@ export default function MarketplaceView() {
       title={appLabel(item)}
       closeLabel={`close ${appLabel(item)}`}
       onClose={() => go({ page: 'list' })}
+      hideTitle
+      initialFocus="dialog"
       data-testid="app-modal"
     >
       <Stack gap={6}>

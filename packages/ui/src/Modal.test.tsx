@@ -57,4 +57,41 @@ describe('modal initial focus', () => {
     );
     expect(document.activeElement?.getAttribute('data-testid')).toBe('x');
   });
+
+  it('hideTitle keeps the dialog name and does not paint the title (QRT-464)', () => {
+    mount(
+      <Modal open onClose={noop} title="flow" hideTitle data-testid="app">
+        <button>open</button>
+      </Modal>,
+    );
+    const dialog = document.querySelector('[data-testid="app"]')!;
+    const name = document.getElementById(
+      dialog.getAttribute('aria-labelledby')!,
+    );
+    expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
+    expect(name?.textContent).toBe('flow');
+    expect(name?.style.clipPath).toBe('inset(50%)');
+    expect(name?.querySelector('span')).toBeNull();
+    expect(document.querySelector('[data-testid="app-close"]')).not.toBeNull();
+  });
+
+  it('initialFocus dialog focuses the dialog, not the close button (QRT-464)', () => {
+    mount(
+      <Modal
+        open
+        onClose={noop}
+        title="flow"
+        hideTitle
+        initialFocus="dialog"
+        data-testid="app"
+      >
+        <button data-testid="open">open</button>
+      </Modal>,
+    );
+    expect(document.activeElement?.getAttribute('role')).toBe('dialog');
+    expect(document.activeElement?.getAttribute('data-testid')).toBe('app');
+    expect(document.activeElement?.getAttribute('data-testid')).not.toBe(
+      'app-close',
+    );
+  });
 });

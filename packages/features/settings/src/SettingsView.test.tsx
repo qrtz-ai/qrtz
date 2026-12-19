@@ -89,6 +89,29 @@ describe('global settings (ADR 0146 M1.4)', () => {
     ])
       expect(q(id), id).toBeNull();
     expect(el.textContent).not.toContain('apps page');
+    // QRT-464: permissions and backup use a label, so the line under it is a caption like every other row.
+    const permNote = q('permissions-note') as HTMLElement;
+    expect(permNote.style.fontSize).toBe('11px');
+    expect(permNote.parentElement?.firstElementChild?.textContent).toBe(
+      'access',
+    );
+    const backupLine = [
+      ...(q('backup-card')?.querySelectorAll('span') ?? []),
+    ].find(
+      (s) =>
+        s.textContent === 'export your qrtz data to one file, or import one.',
+    ) as HTMLElement;
+    expect(backupLine.style.fontSize).toBe('11px');
+    expect(backupLine.parentElement?.firstElementChild?.textContent).toBe(
+      'export or import',
+    );
+    for (const id of [
+      'permissions-card',
+      'onboarding-reopen',
+      'backup-export',
+      'backup-import',
+    ])
+      expect(q(id), id).not.toBeNull();
     // The opts page: its own sidebar row (qrtz), so no title of its own and no close button.
     expect(q('settings')?.querySelector('h1')).toBeNull();
     expect(q('settings-close')).toBeNull();

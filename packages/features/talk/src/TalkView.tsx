@@ -287,6 +287,14 @@ function TalkOn({
     saveDict([...dict, t]);
   };
 
+  // QRT-464: the first miss, with nothing listed, says so once in the empty state (the reason, and try again).
+  // The callout would repeat "couldn't load history". It comes back if try again fails, or a reload fails while
+  // rows are already on screen.
+  const initialHistoryMiss =
+    history.length === 0 &&
+    historyTry === 0 &&
+    error?.title === "couldn't load history";
+
   const optsModal = (
     <ModuleSettingsModal
       open={settingsOpen}
@@ -300,7 +308,13 @@ function TalkOn({
   return (
     <Page data-testid="talk">
       {echoError}
-      <ErrorCallout error={error} onDismiss={clear} data-testid="talk-error" />
+      {initialHistoryMiss ? null : (
+        <ErrorCallout
+          error={error}
+          onDismiss={clear}
+          data-testid="talk-error"
+        />
+      )}
       {optsModal}
       {notice}
       {/* ADR 0175: echo can't dictate without its speech model, so until it's here the page shows only the
@@ -430,6 +444,9 @@ function TalkOn({
               }
               {...(historyFailed
                 ? {
+                    ...(initialHistoryMiss && error
+                      ? { description: error.next }
+                      : {}),
                     action: (
                       <Button
                         variant="secondary"

@@ -177,7 +177,7 @@ export default function SnapSettings({
       </SettingsSection>
       <SettingsSection
         title="apps snap leaves alone"
-        description="photoshop and steam are always left alone. you can also turn snap off for the front app from its menu bar item."
+        description="photoshop and steam are always left alone. you can also turn snap off for the front app from its menu bar."
         data-testid="snap-settings-apps"
       >
         {apps.map((id) => (
@@ -213,7 +213,12 @@ export default function SnapSettings({
             onChange={(e) => setApp(e.target.value)}
             data-testid="snap-app-input"
           />
-          <Button type="submit" variant="secondary" data-testid="snap-app-add">
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={!app.trim() || apps.includes(app.trim())}
+            data-testid="snap-app-add"
+          >
             add
           </Button>
         </Stack>

@@ -286,6 +286,7 @@ export default function SettingsView() {
       <SettingsSection title="permissions" data-testid="permissions-card">
         <SettingRow
           as="div"
+          label="access"
           descriptionTestId="permissions-note"
           description={
             <>
@@ -311,6 +312,7 @@ export default function SettingsView() {
         <>
           <SettingRow
             as="div"
+            label="export or import"
             description="export your qrtz data to one file, or import one."
           >
             <Button

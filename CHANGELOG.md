@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: opening an app no longer repeats its name above the icon, and the close mark doesn't light up as the page opens. When flow can't load your dictation history the first time, it says so once, with the reason and try again, instead of the same words at the top and in the middle. Snap's opts won't add a blank app or one already listed, and the note about apps it leaves alone no longer ends with one word on the next line. On qrtz's opts, permissions and backup use a label with a quieter line under it, like the other rows.
+
 ## 0.4.20 (2026-12-18)
 
 - Fix: spoken lists no longer split ordinary sentences when a determiner like "the" or "a" comes before a later cue ("first, check the second option and the third option", "bullet point check the bullet point list"), and non-cue ordinals inside a real list like "wait a second" or "second time" no longer steal a slot from the real "Second" item.
