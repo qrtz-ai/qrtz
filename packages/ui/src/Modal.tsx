@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useRef,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -21,6 +22,20 @@ const focusables = (el: HTMLElement) =>
   [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
     (n) => !n.closest('[inert]') && n.getAttribute('aria-hidden') !== 'true',
   );
+
+/** In the accessibility tree, off screen (the dialog name when the visible title would repeat a hero). */
+const SR_ONLY: CSSProperties = {
+  position: 'absolute',
+  width: tokens.size.srOnly,
+  height: tokens.size.srOnly,
+  margin: -tokens.size.srOnly,
+  padding: 0,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
 
 /**
  * A modal layer: focus moves in when it opens and back to where it was when it closes, Tab and Shift+Tab stay
@@ -99,6 +114,7 @@ export function Modal({
   width = 640,
   closeLabel = 'close',
   initialFocus = 'first',
+  hideTitle = false,
   'data-testid': testId,
 }: {
   open: boolean;
@@ -109,6 +125,12 @@ export function Modal({
   closeLabel?: string;
   /** Where focus goes on open; see `useModalLayer`. */
   initialFocus?: 'first' | 'dialog';
+  /**
+   * Keep the title for `aria-labelledby` but don't paint it. The header becomes a slim close bar so a hero
+   * that already names the thing (an app's detail) isn't titled twice, and the close control stays above the
+   * hero's action (QRT-464).
+   */
+  hideTitle?: boolean;
   'data-testid'?: string;
 }) {
   const t = useTheme();
@@ -162,16 +184,28 @@ export function Modal({
           style={{
             display: 'flex',
             alignItems: 'center',
+            justifyContent: hideTitle ? 'flex-end' : undefined,
             gap: t.space[2],
             flex: '0 0 auto',
-            padding: `${t.space[5]} ${t.space[4]} ${t.space[2]} ${t.space[5]}`,
+            // Tight bottom padding so the hero sits just under this close bar.
+            padding: hideTitle
+              ? `${t.space[3]} ${t.space[4]} ${t.space[1]}`
+              : `${t.space[5]} ${t.space[4]} ${t.space[2]} ${t.space[5]}`,
             minWidth: 0,
+            ...(hideTitle ? { position: 'relative' as const } : null),
           }}
         >
-          <span id={titleId} style={{ minWidth: 0, flex: 1 }}>
-            <Text variant="h3" truncate>
-              {lowerTitle(title)}
-            </Text>
+          <span
+            id={titleId}
+            style={hideTitle ? SR_ONLY : { minWidth: 0, flex: 1 }}
+          >
+            {hideTitle ? (
+              lowerTitle(title)
+            ) : (
+              <Text variant="h3" truncate>
+                {lowerTitle(title)}
+              </Text>
+            )}
           </span>
           <IconButton
             icon="close"

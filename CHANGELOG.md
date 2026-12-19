@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Feature: say the punctuation, anywhere. Say "hi Sarah comma can we meet tomorrow question mark" and flow types "Hi Sarah, can we meet tomorrow?"; "period" or "full stop", "colon", "semicolon", "dash", quotes, parentheses and brackets, "all caps", "caps on" and "caps off", "new line" and "new paragraph" become what you said. On the device, with clean up text on. Turn it off with say punctuation in flow's opts. Ordinary speech stays words: "a comma", "the trial period", "a period of time", "grace period", "a big question mark", "a colon", "a dash of salt", "mad dash" and "a new line of products" are typed as said. A snippet's saved text is still typed exactly as written.
+- Fix: opening an app no longer repeats its name above the icon, and the close mark doesn't light up as the page opens. When flow can't load your dictation history the first time, it says so once, with the reason and try again, instead of the same words at the top and in the middle. Snap's opts won't add a blank app or one already listed, and the note about apps it leaves alone no longer ends with one word on the next line. On qrtz's opts, permissions and backup use a label with a quieter line under it, like the other rows.
 
 ## 0.4.20 (2026-12-18)
 

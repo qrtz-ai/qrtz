@@ -3,14 +3,17 @@ import { useTheme } from './theme';
 import { Text } from './Text';
 import { Icon, type IconName } from './Icon';
 
-/** Quiet centered placeholder: optional glyph, one short title, optional action. No body copy. */
+/** Quiet centered placeholder: optional glyph, one short title, an optional caption, optional action. */
 export function EmptyState({
   title,
+  description,
   action,
   icon,
   fill,
 }: {
   title: string;
+  /** A quieter line under the title (a load error's reason, beside try again). */
+  description?: string;
   action?: ReactNode;
   icon?: IconName;
   /** A detail pane with nothing selected: centre it in the pane's height (about half the window), like Mail's
@@ -32,6 +35,11 @@ export function EmptyState({
     >
       {icon ? <Icon name={icon} size="xl" tone="muted" /> : null}
       <Text muted>{title.toLowerCase()}</Text>
+      {description ? (
+        <Text variant="caption" muted>
+          {description.toLowerCase()}
+        </Text>
+      ) : null}
       {action}
     </div>
   );

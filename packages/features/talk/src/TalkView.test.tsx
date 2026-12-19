@@ -651,17 +651,21 @@ describe('flow history says so when it could not be loaded (QRT-457)', () => {
     engine: 'on-device',
     latency: {},
   };
-  it('a failed load says "couldn\'t load history" instead of "nothing dictated yet"', async () => {
+  it('a failed first load says "couldn\'t load history" once, with the reason and try again (QRT-464)', async () => {
     const v = await mount(async () => installed, {}, undefined, {
       'talk:history': async () => {
         throw new Error('nope');
       },
     });
     await v.settle();
-    expect(v.q('talk-error')?.textContent).toContain("couldn't load history");
-    const section = v.q('talk-history')?.textContent ?? '';
-    expect(section).toContain("couldn't load history");
-    expect(section).not.toContain('nothing dictated yet');
+    expect(v.q('talk-error')).toBeNull();
+    const empty = v.q('empty-state');
+    expect(empty?.textContent).toContain("couldn't load history");
+    expect(empty?.textContent).toContain('nope');
+    expect(v.q('talk-history-retry')?.textContent).toBe('try again');
+    expect(v.q('talk-history')?.textContent).not.toContain(
+      'nothing dictated yet',
+    );
     v.unmount();
   });
 
@@ -716,6 +720,35 @@ describe('flow history says so when it could not be loaded (QRT-457)', () => {
     expect(v.q('talk-history')?.textContent).toContain('hello from flow');
     expect(v.q('talk-history-retry')).toBeNull();
     expect(v.q('talk-error')).toBeNull();
+    v.unmount();
+  });
+
+  it('a failed retry shows the callout, and a later load clears both (QRT-464)', async () => {
+    let fail = true;
+    const v = await mount(async () => installed, {}, undefined, {
+      'talk:history': async () => {
+        if (fail) throw new Error('disk is busy');
+        return [entry];
+      },
+    });
+    await v.settle();
+    expect(v.q('talk-error')).toBeNull();
+    expect(v.q('empty-state')?.textContent).toContain('disk is busy');
+    await act(async () => v.q('talk-history-retry')!.click());
+    await v.settle();
+    expect(v.q('talk-error')?.textContent).toContain("couldn't load history");
+    expect(v.q('talk-error')?.textContent).toContain('disk is busy');
+    expect(v.q('empty-state')?.textContent).toContain("couldn't load history");
+    expect(v.q('talk-history-retry')).not.toBeNull();
+    fail = false;
+    await act(async () => v.q('talk-history-retry')!.click());
+    await v.settle();
+    expect(v.q('talk-error')).toBeNull();
+    expect(v.q('empty-state')).toBeNull();
+    const section = v.q('talk-history')?.textContent ?? '';
+    expect(section).toContain('hello from flow');
+    expect(section).not.toContain("couldn't load history");
+    expect(section).not.toContain('disk is busy');
     v.unmount();
   });
 
